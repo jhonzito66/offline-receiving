@@ -120,6 +120,8 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
   shared component the next three tasks need is made here.
 - **Design**: follow `design.md`.
 - **Note**: count pending scans with `getScans`. `getPendingScans` returns one batch, so it stops at 100.
+- **Sync note**: `sync()` rejects when the local database fails, so every trigger catches it. Read the database again
+  during a run to tell "Sending" from "Checking for updates".
 - **Done when**: loading, empty, offline, error and filled states are shown in PR screenshots against the real API.
 - **Depends on**: T08, T10
 
@@ -146,6 +148,8 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 - **What**: differences first, then missing boxes, then matches. Explain why closing is unavailable when offline or when
   scans are pending. Ask for confirmation when closing with differences.
 - **Design**: follow `design.md`.
+- **Close note**: show the closed state from the `closeDelivery` answer, without waiting for a sync. After `timeout` or
+  `unreachable`, say "Not confirmed", because the delivery may already be closed.
 - **Done when**: `D-1001` with every box received closes directly, `D-1002` needs the confirmation, and a 409 or lost
   connection shows a message and allows another try.
 - **Depends on**: T11

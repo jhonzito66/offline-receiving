@@ -71,6 +71,8 @@ function serve({
 } = {}) {
   const requests: string[] = []
   mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
+    // Like a real request, it never answers before the caller goes on.
+    await null
     assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-token')
     if (input === 'http://api.test/deliveries') {
       requests.push('deliveries')
@@ -128,6 +130,7 @@ const failures: [name: string, kind: ApiErrorKind, answer: () => Answer][] = [
   ['401', 'unauthorized', () => failure(401)],
   ['400', 'bad_request', () => failure(400)],
   ['500', 'server_error', () => failure(500)],
+  ['502', 'server_error', () => failure(502)],
   ['a page instead of JSON', 'invalid_response', () => new Response('<html>Sign in to Wi-Fi</html>')],
   ['JSON without results', 'invalid_response', () => Response.json(null)],
   ['no result for the scan', 'invalid_response', () => results([])],
@@ -135,9 +138,14 @@ const failures: [name: string, kind: ApiErrorKind, answer: () => Answer][] = [
   ['an unknown status', 'invalid_response', () => results([{ id: uuid(1), status: 'held', reason: 'invalid_scan' }])],
   ['an unknown reason', 'invalid_response', () => results([{ id: uuid(1), status: 'rejected', reason: 'other' }])],
   [
-    'a rejection without its details',
+    'already_received without a time',
     'invalid_response',
-    () => results([{ id: uuid(1), status: 'rejected', reason: 'already_received' }]),
+    () => results([{ id: uuid(1), status: 'rejected', reason: 'already_received', deliveryId: 'D-2' }]),
+  ],
+  [
+    'already_received without a delivery',
+    'invalid_response',
+    () => results([{ id: uuid(1), status: 'rejected', reason: 'already_received', receivedAt: NOW }]),
   ],
 ]
 for (const [name, kind, answer] of failures) {
@@ -146,8 +154,7 @@ for (const [name, kind, answer] of failures) {
     const requests = serve({ onSync: answer })
     assert.equal(await sync(db, settings), kind)
     assert.deepEqual(statuses(db), ['pending'])
-    // Only a scan that the server refuses to read lets the download go on.
-    assert.deepEqual(requests, kind === 'bad_request' ? ['sync 1', 'deliveries'] : ['sync 1'])
+    assert.deepEqual(requests, ['sync 1'])
   })
 }
 
@@ -197,16 +204,12 @@ test('a scan without a result is sent again, and the others are settled', async 
   assert.deepEqual(requests, ['sync 3', 'sync 1'])
 })
 
-test('one scan that the server cannot read does not hold back the others', async () => {
-  const db = openWithScans(150)
-  const requests = serve({ onSync: (scans) => (scans.some(({ id }) => id === uuid(7)) ? failure(400) : acceptAll(scans)) })
+test('a refused batch stops the sync after one request', async () => {
+  const db = openWithScans(250)
+  const requests = serve({ onSync: () => failure(400) })
   assert.equal(await sync(db, settings), 'bad_request')
-  assert.deepEqual(
-    getScans(db).filter(({ status }) => status !== 'synced').map(({ id, status }) => [id, status]),
-    [[uuid(7), 'pending']],
-  )
-  assert.equal(requests.at(-1), 'deliveries')
-  assert.equal(requests.filter((request) => request === 'sync 1').length, 1)
+  assert.deepEqual(requests, ['sync 100'])
+  assert.ok(statuses(db).every((status) => status === 'pending'))
 })
 
 test('two calls share one sync, and the next call starts another', async () => {
@@ -216,6 +219,28 @@ test('two calls share one sync, and the next call starts another', async () => {
   assert.deepEqual(requests, ['sync 1', 'deliveries'])
   await sync(db, settings)
   assert.deepEqual(requests, ['sync 1', 'deliveries', 'deliveries'])
+})
+
+test('a sync requested during a download downloads again', async () => {
+  const db = openWithScans(0)
+  let current = delivery
+  let requested: Promise<ApiErrorKind | null> | undefined
+  const requests = serve({
+    onDeliveries: () => {
+      const answer = Response.json({ deliveries: [current] })
+      if (!requested) {
+        // The delivery is closed after the server prepared this answer, and the screen asks for a sync.
+        current = { ...delivery, status: 'closed', closedAt: NOW, closedWithDifferences: true }
+        requested = sync(db, settings)
+      }
+      return answer
+    },
+  })
+  assert.equal(await sync(db, settings), null)
+  assert.equal(await requested, null)
+  assert.deepEqual(requests, ['deliveries', 'deliveries'])
+  const scan = { id: uuid(1), deliveryId: 'D-1', barcode: barcode(1), scannedAt: NOW }
+  assert.deepEqual(saveScan(db, scan), { status: 'refused', reason: 'delivery_closed' })
 })
 
 test('scans saved during a sync are sent by it', async () => {
