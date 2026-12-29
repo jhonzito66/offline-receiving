@@ -220,6 +220,27 @@ describe('limits', { concurrency: true }, () => {
     assert.equal((await fetch(`${url}/health`)).status, 200)
   })
 
+  test('a request that waits too long for a lock fails, and stops waiting in the database', { timeout: 15_000 }, async (t) => {
+    const url = await urlOf(startServer(t, { API_TOKEN: token }))
+    const holder = await admin.connect()
+    try {
+      await holder.query(`BEGIN; SELECT FROM deliveries WHERE id = 'D-1001' FOR UPDATE`)
+      const scan = { id: crypto.randomUUID(), deliveryId: 'D-1001', barcode: 'BOX-000101', scannedAt: new Date() }
+      const answer = await fetch(`${url}/sync`, {
+        method: 'POST',
+        headers: { authorization, 'content-type': 'application/json' },
+        body: JSON.stringify({ scans: [scan] }),
+      })
+      assert.equal(answer.status, 500)
+      const { rowCount } = await admin.query(
+        `SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      )
+      assert.equal(rowCount, 0)
+    } finally {
+      holder.release(true)
+    }
+  })
+
   test('a client that stops sending does not block the exit', { timeout: 9_000 }, async (t) => {
     const run = startServer(t, { API_TOKEN: token })
     const url = await urlOf(run)

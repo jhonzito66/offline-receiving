@@ -125,15 +125,18 @@ test('a mixed batch saves exactly the valid scans and answers in request order',
   const notListed = scan('BOX-000301')
   const unknownDelivery = scan('BOX-000101', 'D-9999')
   const closed = scan('BOX-000201', 'D-1002')
+  const closedAndNotListed = scan('BOX-000999', 'D-1002')
   const inAnotherDelivery = scan('BOX-000104', 'D-1003')
   const last = scan('BOX-000301', 'D-1003')
 
-  assert.deepEqual(await sync(first, invalid, notListed, unknownDelivery, closed, inAnotherDelivery, last), [
+  const batch = [first, invalid, notListed, unknownDelivery, closed, closedAndNotListed, inAnotherDelivery, last]
+  assert.deepEqual(await sync(...batch), [
     accepted(first),
     rejected(invalid, 'invalid_scan'),
     rejected(notListed, 'not_on_packing_list'),
     rejected(unknownDelivery, 'not_on_packing_list'),
     rejected(closed, 'delivery_closed'),
+    rejected(closedAndNotListed, 'delivery_closed'),
     await alreadyReceived(inAnotherDelivery, earlier),
     accepted(last),
   ])
