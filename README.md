@@ -1,12 +1,14 @@
 # Offline goods receiving
 
-A mobile app that receives boxes at a warehouse dock with no signal and syncs them later. A box is never counted twice, and a
-scan stays on the phone until the server answers.
+A mobile app that receives boxes at a warehouse dock with no signal and syncs them later. The same box is never counted twice,
+and a scan stays pending on the phone until the server answers for it.
+
+**Stack:** Expo and React Native, TypeScript, SQLite, Fastify, PostgreSQL, Docker, GitHub Actions.
 
 <img src="docs/media/offline-sync.gif" width="300" alt="Three boxes are added while the server cannot be reached, and each one shows Saved, Pending. After Sync now, two boxes are received and one is rejected, because it was already received in another delivery.">
 
 *The real app in an iOS simulator. The simulator has no camera, so the codes are typed. The server is started again just before
-"Sync now".*
+"Sync now". Waiting time is cut.*
 
 ## The problem
 
@@ -29,7 +31,6 @@ Docks often have no signal, but the truck does not wait. If the phone saves scan
 A rejected scan never disappears from the phone. It stays under "Needs attention", with what to do next, until the box is
 scanned again.
 
-**Stack:** Expo and React Native, TypeScript, SQLite, Fastify, PostgreSQL, Docker, GitHub Actions.
 See [architecture](docs/architecture.md) for the diagrams and the data model.
 
 ## Quick start
@@ -43,17 +44,23 @@ npm install
 npm run mobile                # then press i for iOS or a for Android, or scan the QR code
 ```
 
-On a phone, scan the [demo labels](docs/demo-labels.svg) from paper or from another screen. Without a camera, type a code, such as
+A phone must be on the same network as the computer. Scan the [demo labels](docs/demo-labels.svg) from paper or from another screen. Without a camera, type a code, such as
 `BOX-000101` in delivery `D-1001`.
 
 To see a conflict, open the app on two devices and run `docker compose stop api`. Add `BOX-000104` in `D-1001` on one device and
-in `D-1003` on the other. Then run `docker compose start api` and tap "Sync now" on both. The first one to sync wins.
+in `D-1003` on the other. Then run `docker compose start api` and tap "Sync now" on both, or wait up to
+30 seconds. The first one to sync wins.
 
-To start again, run `npm run db:reset` and also delete the app's data on the phone, because it keeps its own copy.
+To start again, run `npm run db:reset` and also delete the app's data on the phone (with Expo Go, the data of
+Expo Go), because it keeps its own copy.
 
-The API port is open to your local network, so that a phone can reach it. The demo token is public. For anything
-else, set `API_TOKEN` for the API ([.env.example](.env.example)) and start the app with the same value in
-`EXPO_PUBLIC_API_TOKEN`. If you change the port, give the app the full address in `EXPO_PUBLIC_API_URL`.
+The API port is open to your local network, so that a phone can reach it. The demo token is public. For anything else, copy
+[.env.example](.env.example) to `.env` and set `API_TOKEN`. If port 3000 (API) or 55432 (PostgreSQL) is taken, set `API_PORT` or
+`DB_PORT` in the same file. The app does not read that file, so give it the same values:
+
+```sh
+EXPO_PUBLIC_API_URL=http://192.168.0.10:3001 EXPO_PUBLIC_API_TOKEN=your-token npm run mobile
+```
 
 ## Tests
 
