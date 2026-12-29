@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { request } from 'node:http'
+import { connect, createServer, type AddressInfo } from 'node:net'
 import { PassThrough } from 'node:stream'
-import { after, test, type TestContext } from 'node:test'
+import { after, describe, test, type TestContext } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { MAX_SCANS_PER_SYNC, type SyncRequest } from '@offline-receiving/shared'
 import pg from 'pg'
@@ -155,8 +156,7 @@ for (const API_TOKEN of ['', ' ']) {
 
 test('on SIGTERM the server finishes open requests, then exits', { timeout: 9_000 }, async (t) => {
   const run = startServer(t, { API_TOKEN: token })
-  await until(() => /http:\/\/127\.0\.0\.1:\d+/.test(run.output))
-  const url = run.output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
+  const url = await urlOf(run)
   const isHealthy = () =>
     fetch(`${url}/health`).then(
       (answer) => answer.ok,
@@ -180,4 +180,57 @@ test('on SIGTERM the server finishes open requests, then exits', { timeout: 9_00
   const answered = Date.now()
   assert.deepEqual(await run.exited, [0, null])
   assert.ok(Date.now() - answered < 3_000, 'the exit waited for an idle connection')
+})
+
+async function urlOf(run: ReturnType<typeof startServer>) {
+  await until(() => /http:\/\/127\.0\.0\.1:\d+/.test(run.output))
+  return run.output.match(/http:\/\/127\.0\.0\.1:\d+/)![0]
+}
+
+// Each waits for a real limit, so they run together.
+describe('limits', { concurrency: true }, () => {
+  test('a database that stops answering fails requests instead of hanging them', { timeout: 20_000 }, async (t) => {
+    let frozen = false
+    const target = new URL(admin.options.connectionString!)
+    const proxy = createServer((client) => {
+      const database = connect(Number(target.port), target.hostname)
+      client.on('data', (data) => frozen || database.write(data))
+      database.on('data', (data) => client.write(data))
+      for (const socket of [client, database]) {
+        socket.on('error', () => {})
+        socket.on('close', () => [client, database].forEach((one) => one.destroy()))
+      }
+    }).listen(0, '127.0.0.1')
+    await once(proxy, 'listening')
+    t.after(() => proxy.close())
+
+    const viaProxy = new URL(target)
+    viaProxy.host = `127.0.0.1:${(proxy.address() as AddressInfo).port}`
+    const url = await urlOf(startServer(t, { API_TOKEN: token, DATABASE_URL: viaProxy.href }))
+    assert.equal((await fetch(`${url}/health`)).status, 200)
+
+    frozen = true
+    // One uses the open connection, the other needs a new one.
+    const answers = await Promise.all([fetch(`${url}/health`), fetch(`${url}/health`)])
+    assert.deepEqual(
+      answers.map(({ status }) => status),
+      [500, 500],
+    )
+    frozen = false
+    assert.equal((await fetch(`${url}/health`)).status, 200)
+  })
+
+  test('a client that stops sending does not block the exit', { timeout: 9_000 }, async (t) => {
+    const run = startServer(t, { API_TOKEN: token })
+    const url = await urlOf(run)
+    const stalled = request(`${url}/unknown`, {
+      method: 'POST',
+      headers: { authorization, 'content-type': 'application/json', 'content-length': 2 },
+    })
+    stalled.on('error', () => {})
+    stalled.write('{')
+    await until(() => run.output.includes('/unknown'))
+    run.server.kill('SIGTERM')
+    assert.deepEqual(await run.exited, [0, null])
+  })
 })

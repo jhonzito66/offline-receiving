@@ -38,6 +38,13 @@ test('running the setup again adds nothing and keeps the current state', async (
   assert.deepEqual(await readAll(), before)
 })
 
+test('two servers can set up an empty database at the same time', async () => {
+  for (let round = 0; round < 5; round++) {
+    await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
+    await Promise.all([setupDatabase(db), setupDatabase(db)])
+  }
+})
+
 test('a box listed in two deliveries is received only once', async () => {
   await receive('D-1001', 'BOX-000104')
   await assert.rejects(receive('D-1003', 'BOX-000104'), { constraint: 'received_boxes_barcode_key' })

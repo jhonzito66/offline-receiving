@@ -8,11 +8,13 @@ if (!token) {
   process.exit(1)
 }
 
-// Without a timeout, requests would wait forever for a database that does not answer.
-const db = new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 5000 })
+// Without these limits, requests would wait forever for a connection, an answer or a lock. The phone gives up after 15 s.
+const db = new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 5_000, query_timeout: 10_000 })
 const app = buildApp({ db, token, log: process.stdout })
 
 async function stop() {
+  // A client that stopped sending would otherwise block the exit until Docker kills the process, after 10 s.
+  setTimeout(() => app.server.closeAllConnections(), 5_000).unref()
   await app.close() // Refuses new requests and waits for open ones.
   await db.end()
 }
