@@ -40,7 +40,8 @@ npm install
 npm run mobile                # then press i for iOS or a for Android, or scan the QR code
 ```
 
-Without a camera, type a code from the demo data, such as `BOX-000101` in delivery `D-1001`. To see a conflict, add `BOX-000104`
+On a phone, scan the [demo labels](docs/demo-labels.svg) from paper or from another screen. Without a camera, type a code, such as
+`BOX-000101` in delivery `D-1001`. To see a conflict, add `BOX-000104`
 in `D-1001` and then in `D-1003`, from two devices.
 
 To start again, run `npm run db:reset` and also delete the app's data on the phone, because it keeps its own copy.
