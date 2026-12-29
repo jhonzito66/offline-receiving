@@ -44,6 +44,8 @@ A row without a link is not added.
 | T17: the four screens together | The app asked to set aside a box that was already counted. Fixed | [PR 17](https://github.com/jhonzito66/offline-receiving/pull/17) |
 | T18: architecture and decisions | The review found claims that were true only in some cases. Fixed | [PR 18](https://github.com/jhonzito66/offline-receiving/pull/18) |
 
+The reviewing agents ran the random rounds. The PR comments describe them; the scripts are not in this repository.
+
 ## Three findings that changed the code
 
 - **A box confirmed as saved, but already received elsewhere.** The phone already had the data to know it. The review
