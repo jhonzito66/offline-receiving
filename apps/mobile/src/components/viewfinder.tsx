@@ -1,5 +1,6 @@
 import { CameraView } from 'expo-camera'
-import { StyleSheet, View } from 'react-native'
+import { useRef } from 'react'
+import { Platform, StyleSheet, View } from 'react-native'
 import { useColors } from '../theme.ts'
 
 interface Props {
@@ -12,13 +13,24 @@ interface Props {
 /** Camera with an aiming guide. It fills its parent and needs the camera permission. */
 export function Viewfinder({ onRead, onError }: Props) {
   const colors = useColors()
+  const camera = useRef<CameraView>(null)
+
+  /** An iPhone simulator has no camera, and says it is ready instead of failing. */
+  async function checkCamera() {
+    if (Platform.OS !== 'ios') return
+    const lenses = await camera.current?.getAvailableLensesAsync()
+    if (lenses?.length === 0) onError()
+  }
+
   return (
     <View accessible accessibilityLabel="Camera. Point it at one box label." style={styles.area}>
       <CameraView
+        ref={camera}
         style={StyleSheet.absoluteFill}
         barcodeScannerSettings={{ barcodeTypes: ['code128'] }}
         onBarcodeScanned={({ data }) => onRead(data)}
         onMountError={onError}
+        onCameraReady={() => void checkCamera()}
       />
       <View style={[styles.edge, { borderColor: colors.guideEdge }]}>
         <View style={[styles.guide, { borderColor: colors.guide }]} />
