@@ -27,6 +27,8 @@ export function ScanResultPanel(panel: ScanPanel) {
     notice: colors.panelNotice,
     stop: colors.panelStop,
   }[tone]
+  // Below the mark when the text is large, to have the full width.
+  const codeText = code && <Code variant="code" color={color} value={code} />
   return (
     <View
       accessible
@@ -34,14 +36,15 @@ export function ScanResultPanel(panel: ScanPanel) {
       style={[styles.panel, { backgroundColor: background }]}
     >
       <View style={styles.row}>
-        {mark && !stacked && <BoxMark status={mark} size={44} color={colors.onPanel} />}
+        {mark && <BoxMark status={mark} size={44} color={colors.onPanel} />}
         <View style={styles.text}>
           <AppText variant="heading" color={color}>
             {title}
           </AppText>
-          {code && <Code variant="code" color={color} value={code} />}
+          {!stacked && codeText}
         </View>
       </View>
+      {stacked && codeText}
       <AppText color={color}>
         {detail}
         {detail && next && ' '}

@@ -262,7 +262,7 @@ Full width, minimum height 124, solid panel color, 16 dp padding. Title (`headin
 stays until the next result, but a saved scan follows its status after a sync. Its space is reserved from the start, so
 nothing below it moves. Left of the title and code, a 44 dp `BoxMark` in `onPanel` tells the tones apart without color:
 half filled for pending, full without a check for synced, barred for stop, none for the others. From a font scale of 1.3
-there is no mark, because it would take the width of the words. What the operator must do is in 700, after the detail.
+the code goes below the mark and the title, to have the full width. What the operator must do is in 700, after the detail.
 
 | Tone | When |
 |---|---|
