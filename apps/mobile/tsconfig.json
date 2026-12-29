@@ -1,0 +1,5 @@
+{
+  // Expo's config comes last: Metro resolves modules like a bundler, not like Node.
+  "extends": ["../../tsconfig.base.json", "expo/tsconfig.base"],
+  "include": ["app", "src", "app.config.ts"]
+}

@@ -36,3 +36,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # Node tests do not show whether Metro can bundle the app.
+      - run: npx expo export --platform all
+        working-directory: apps/mobile
