@@ -45,10 +45,15 @@ export default function RootLayout() {
         >
           {/* Here and not in the screen, so that the title also shows when the guard replaces the screen. */}
           <Stack.Screen name="index" options={{ title: 'Deliveries' }} />
+          <Stack.Screen name="delivery/[id]/index" options={({ route }) => ({ title: deliveryId(route) })} />
         </Stack>
       </AppDataProvider>
     </ThemeProvider>
   )
+}
+
+function deliveryId({ params }: { params?: object }) {
+  return (params as { id: string }).id
 }
 
 /** Without the phone's database no screen can tell the truth, so all of them show the same message. */
