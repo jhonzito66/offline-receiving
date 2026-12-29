@@ -41,6 +41,7 @@ export function Viewfinder({ onRead, onError }: Props) {
 
 const styles = StyleSheet.create({
   area: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  edge: { width: '78%', maxWidth: 360, aspectRatio: 3, borderWidth: 1, borderRadius: 4 },
-  guide: { flex: 1, borderWidth: 3, borderRadius: 3 },
+  // The ratio is on the inner view, because a maximum width does not change a height that comes from a ratio.
+  edge: { width: '78%', maxWidth: 360, borderWidth: 1, borderRadius: 4 },
+  guide: { aspectRatio: 3, borderWidth: 3, borderRadius: 3 },
 })
