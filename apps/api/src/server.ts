@@ -9,7 +9,13 @@ if (!token) {
 }
 
 // Without these limits, requests would wait forever for a connection, an answer or a lock. The phone gives up after 15 s.
-const db = new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 5_000, query_timeout: 10_000 })
+const db = new pg.Pool({
+  connectionString: databaseUrl,
+  connectionTimeoutMillis: 5_000,
+  query_timeout: 10_000,
+  // PostgreSQL itself stops waiting. After query_timeout alone, it would keep an abandoned connection in the queue.
+  lock_timeout: 5_000,
+})
 const app = buildApp({ db, token, log: process.stdout })
 
 async function stop() {
