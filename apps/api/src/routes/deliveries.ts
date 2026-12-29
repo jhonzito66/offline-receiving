@@ -41,10 +41,14 @@ type CloseAnswer = { status: 200; body: CloseResponse } | { status: 404 | 409; b
 
 /** Runs inside the caller's transaction. */
 async function close(client: pg.PoolClient, id: string, acceptDifferences: boolean): Promise<CloseAnswer> {
+  const notFound = { status: 404, body: { error: 'not_found', message: 'There is no delivery with this ID.' } } as const
+  // PostgreSQL refuses this character in text, with an error.
+  if (id.includes('\0')) return notFound
+
   // Waits for scans in progress. The boxes are read in a later statement, which sees what those scans saved.
   await client.query('SELECT FROM deliveries WHERE id = $1 FOR UPDATE', [id])
   const [delivery] = await readDeliveries(client, id)
-  if (!delivery) return { status: 404, body: { error: 'not_found', message: 'There is no delivery with this ID.' } }
+  if (!delivery) return notFound
 
   const { closedAt, closedWithDifferences, invoiceLines, boxes } = delivery
   if (closedAt !== null && closedWithDifferences !== null) {

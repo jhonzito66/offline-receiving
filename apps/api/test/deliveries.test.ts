@@ -159,9 +159,11 @@ test('paperwork that differs is refused until accepted, and closing again change
 })
 
 test('an unknown delivery is a 404 in the error format', async () => {
-  const answer = await close('D-9999', { acceptDifferences: true })
-  assert.equal(answer.statusCode, 404)
-  assert.deepEqual(answer.json(), { error: 'not_found', message: 'There is no delivery with this ID.' })
+  for (const id of ['D-9999', 'D-1001%00']) {
+    const answer = await close(id, { acceptDifferences: true })
+    assert.equal(answer.statusCode, 404)
+    assert.deepEqual(answer.json(), { error: 'not_found', message: 'There is no delivery with this ID.' })
+  }
 })
 
 test('a body without a boolean acceptDifferences is refused', async () => {
@@ -211,8 +213,25 @@ test('close waits for a scan in progress and counts its box', { timeout: 10_000 
   assert.ok(closedAt! >= boxes[0]!.receivedAt!, 'the delivery looks closed before its last box arrived')
 })
 
-test('two closes at the same time give the same answer', async () => {
-  const [one, two] = await Promise.all([1, 2].map(() => close('D-1002', { acceptDifferences: true })))
+test('two closes at the same time give the same answer', { timeout: 10_000 }, async () => {
+  // Held until both are waiting. Otherwise the first can finish before the second starts.
+  const holder = await db.connect()
+  let closing: Promise<Awaited<ReturnType<typeof close>>[]>
+  try {
+    await holder.query(`BEGIN; SELECT FROM deliveries WHERE id = 'D-1002' FOR SHARE`)
+    closing = Promise.all([1, 2].map(() => close('D-1002', { acceptDifferences: true })))
+    const deadline = Date.now() + 3_000
+    for (let waiting = 0; waiting !== 2; await sleep(10)) {
+      assert.ok(Date.now() < deadline, `${waiting} of 2 closes are waiting for the lock`)
+      const { rowCount } = await db.query(
+        `SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      )
+      waiting = rowCount ?? 0
+    }
+  } finally {
+    holder.release(true)
+  }
+  const [one, two] = await closing
   assert.equal(one?.statusCode, 200)
   assert.equal(two?.statusCode, 200)
   assert.deepEqual(one?.json(), two?.json())
