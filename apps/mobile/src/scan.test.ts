@@ -72,7 +72,7 @@ test('a saved scan follows its status after a sync', () => {
     next: setAside,
   })
   // Another phone received it in this same delivery: the box is fine.
-  const counted = describe({ ...stored, status: 'rejected', rejection: { ...rejection, deliveryId: 'D-1' } })
+  const counted = describeScan(saved, { ...stored, status: 'rejected', rejection }, 'D-1', false, true)
   assert.equal(counted.next, 'It is already counted in this delivery.')
 })
 

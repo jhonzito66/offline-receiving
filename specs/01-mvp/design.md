@@ -168,7 +168,7 @@ One cell per box, in packing list order, equal widths, 4 dp gap, full width. Hei
 Deliveries.
 
 - Cell precedence: received by the server, then pending, then rejected, then not received. The strip shows what is in
-  stock; the "Needs attention" list shows what to act on.
+  stock; the "Needs attention" list shows every rejected scan and what to do.
 - **More than 20 boxes**: one segment per state with width proportional to its count, minimum 12 dp, same shapes, in the
   order received, pending, rejected, not received.
 - The strip is one image to a screen reader and is hidden, because the summary text beside it carries the same facts.
@@ -233,7 +233,7 @@ plus `Earlier scan rejected: <reason>` in `small`, so the rejection never disapp
 | `delivery_closed` | `The delivery was closed before this scan arrived.` |
 | `invalid_scan` | `The server could not read this scan.` |
 | Next step | `Set this box aside and tell your supervisor.` |
-| Next step for `already_received` in this same delivery | `It is already counted in this delivery.` |
+| Next step for a box that this delivery already counts | `It is already counted in this delivery.` |
 
 ### Difference row
 
@@ -270,7 +270,7 @@ the code goes below the mark and the title, to have the full width. What the ope
 | Ready: `surface`, `ink` text | Nothing scanned yet |
 | Saved: `panelSaved` | The write has finished |
 | Notice: `panelNotice` | Refused, and nothing needs doing |
-| Stop: `panelStop` | Refused, not saved or rejected by the server, and the operator must act |
+| Stop: `panelStop` | Refused, not saved or rejected by the server. The operator must act, or read why a box is already counted |
 
 ### Viewfinder and manual entry
 
@@ -415,7 +415,7 @@ replaced by an earlier scan's answer: the strip and Delivery show that one.
 | Ready, while typing or without a working camera | Ready | `Type a box code` | `It is printed on the box label.` |
 | Saved | Saved | `Saved. Pending` | Code, then product and weight |
 | Saved, then accepted by the server | Saved | `Saved. Synced` | Same |
-| Saved, then rejected by the server | Stop | `Rejected` | Code, the reason from the Delivery table, `Set this box aside and tell your supervisor.` Announced, no vibration |
+| Saved, then rejected by the server | Stop | `Rejected` | Code, the reason and the next step from the Delivery table. Announced, no vibration |
 | Empty code, with "Add box" | Notice | `No code entered` | `Type the code printed on the box label.` |
 | Scanned here for this delivery | Notice | `Already scanned` | Code, `You do not need to scan it again.` |
 | Scanned here for another delivery | Stop | `Already scanned for D-1001` | Code, `Set this box aside and tell your supervisor.` |
@@ -447,7 +447,7 @@ replaced by an earlier scan's answer: the strip and Delivery show that one.
 
 ### 4. Review and close
 
-Order: what disagrees, what is missing, what is pending, what matches, and the decision at the bottom with its reason.
+Order: what disagrees, what is missing, other rejected boxes, what is pending, what matches, and the decision at the bottom with its reason.
 
 ```
 +--------------------------------------+

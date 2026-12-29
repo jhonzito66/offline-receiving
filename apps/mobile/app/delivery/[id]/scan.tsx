@@ -81,7 +81,9 @@ function Scan({ delivery }: { delivery: Delivery }) {
       ? scans.findLast((scan) => scan.deliveryId === delivery.id && scan.barcode === last.code)
       : undefined
   const ready = typing || (camera.state !== 'on' && camera.state !== 'loading') ? READY_TYPING : READY_CAMERA
-  const panel = last ? describeScan(last, stored, delivery.id, stacked) : ready
+  const boxes = getBoxes(delivery, scans)
+  const counted = boxes.find((box) => box.barcode === last?.code)?.cell === 'received'
+  const panel = last ? describeScan(last, stored, delivery.id, stacked, counted) : ready
 
   // The answer to a saved scan may change after a sync. A newer scan on the panel stays: the strip shows this one.
   const rejected = stored?.status === 'rejected' && speakScanResult(panel)
@@ -141,7 +143,7 @@ function Scan({ delivery }: { delivery: Delivery }) {
         )}
         {(last || !closed) && <ScanResultPanel {...panel} />}
         <View style={[styles.entry, { paddingBottom: typing ? 16 : Math.max(16, bottom) }, tight && styles.tight]}>
-          {!tight && <BoxProgress boxes={getBoxes(delivery, scans)} height={20} />}
+          {!tight && <BoxProgress boxes={boxes} height={20} />}
           {!closed && (
             <CodeInput
               variant={asking ? 'secondary' : 'primary'}

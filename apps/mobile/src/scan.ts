@@ -42,23 +42,25 @@ export function answerScan(code: string, typed: boolean, save: (code: string) =>
   }
 }
 
-/** `stored` is the saved scan as it is now, after any sync. `deliveryId` is the delivery on screen. */
+/**
+ * `stored` is the saved scan as it is now, after any sync. `deliveryId` is the delivery on screen, and `counted` says
+ * that the box is received in it.
+ */
 export function describeScan(
   { code, typed, result }: ScanAnswer,
   stored: StoredScan | undefined,
   deliveryId: string,
   stacked: boolean,
+  counted = false,
 ): ScanPanel {
   if (result.status === 'saved') {
     if (stored?.rejection) {
-      const { rejection } = stored
-      const counted = rejection.reason === 'already_received' && rejection.deliveryId === deliveryId
       return {
         tone: 'stop',
         mark: 'rejected',
         title: 'Rejected',
         code,
-        detail: describeRejection(rejection),
+        detail: describeRejection(stored.rejection),
         next: counted ? NEXT_STEP_COUNTED : NEXT_STEP,
       }
     }

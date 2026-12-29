@@ -13,7 +13,7 @@ export function BoxRow({ box }: { box: Box }) {
   const product = listed ? [listed.productName, formatWeight(listed.weightGrams)] : []
   const reason = box.rejection && describeRejection(box.rejection)
   const rejected = status === 'rejected' && reason
-  const next = box.rejection?.reason === 'already_received' && box.cell === 'received' ? NEXT_STEP_COUNTED : NEXT_STEP
+  const next = box.cell === 'received' ? NEXT_STEP_COUNTED : NEXT_STEP
   const note =
     status === 'received' ? 'Not scanned on this phone' : reason && !rejected && `Earlier scan rejected: ${reason}`
   const label = speak([barcode, product.join(', '), statusWords[status], rejected, rejected && next, note])

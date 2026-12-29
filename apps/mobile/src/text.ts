@@ -20,7 +20,7 @@ const MONTHS = [
 ]
 
 export const NEXT_STEP = 'Set this box aside and tell your supervisor.'
-/** Another phone received the box in this same delivery, so the box is fine. */
+/** For a rejected box whose cell is `received`: another phone received it in this same delivery, so it is fine. */
 export const NEXT_STEP_COUNTED = 'It is already counted in this delivery.'
 
 export const statusWords: Record<BoxStatus | 'match', string> = {

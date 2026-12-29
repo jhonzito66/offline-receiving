@@ -75,6 +75,15 @@ test('a box received by another phone is full in the strip and still needs atten
   assert.deepEqual(countBoxes(boxes), { received: 1, total: 1, pending: 0, rejected: 1, notReceived: 0 })
 })
 
+test('the answer to a scan shows a box as received before the next download', () => {
+  const answered = (deliveryId: string): StoredScan => ({
+    ...scan('A', 'rejected'),
+    rejection: { id: '1', status: 'rejected', reason: 'already_received', receivedAt: NOW, deliveryId },
+  })
+  assert.deepEqual(states(getBoxes(delivery({ A: null }), [answered('D-1')])), [['A', 'received', 'rejected']])
+  assert.deepEqual(states(getBoxes(delivery({ A: null }), [answered('D-2')])), [['A', 'rejected', 'rejected']])
+})
+
 test('a box scanned again keeps its earlier rejection', () => {
   const scans = [scan('A', 'rejected'), scan('A', 'pending')]
   const [box] = getBoxes(delivery({ A: null }), scans)
