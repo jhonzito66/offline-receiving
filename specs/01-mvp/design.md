@@ -259,27 +259,32 @@ The one interrupting dialog is the native `Alert`, used only to confirm closing 
 ### Scan result panel
 
 Full width, minimum height 124, solid panel color, 16 dp padding. Title (`heading`), code (`code`), detail (`body`). It
-stays until the next result. Its space is reserved from the start, so nothing below it moves. Beside the title, a 28 dp
-`BoxMark` in `onPanel` tells the tones apart without color: half filled for saved, barred for stop, none for the others.
+stays until the next result, but a saved scan follows its status after a sync. Its space is reserved from the start, so
+nothing below it moves. Left of the title and code, a 44 dp `BoxMark` in `onPanel` tells the tones apart without color:
+half filled for pending, full without a check for synced, barred for stop, none for the others. From a font scale of 1.3
+the code goes below the mark and the title, to have the full width. What the operator must do is in 700, after the detail.
 
 | Tone | When |
 |---|---|
 | Ready: `surface`, `ink` text | Nothing scanned yet |
 | Saved: `panelSaved` | The write has finished |
 | Notice: `panelNotice` | Refused, and nothing needs doing |
-| Stop: `panelStop` | Refused or not saved, and the operator must act |
+| Stop: `panelStop` | Refused, not saved or rejected by the server, and the operator must act |
 
 ### Viewfinder and manual entry
 
 - Camera fills the width and takes all the height the rest of the screen leaves, at least 160. This keeps manual entry
-  at the bottom, near the thumb, on tall phones. One static guide, 78% wide and
+  at the bottom, near the thumb, on tall phones. One static guide, 78% wide, at most 360, and
   about 3:1 like a Code 128 label: 3 dp white border with a 1 dp black line outside, so it shows on any background. No
-  corner brackets and no moving laser line.
+  corner brackets and no moving laser line. The area is black (`guideEdge`) until the picture appears.
 - The guide helps aiming but does not limit the reading area. The copy therefore asks for one label.
 - After a result, ignore the same code until it has been out of view for 1.5 seconds. A different code is accepted at
-  once.
+  once, except in the 1.5 seconds after a stop result: a label still in view is answered after that, so that two labels
+  in one picture cannot hide a refusal.
 - Below: visible label "Box code", input with placeholder "BOX-000101", and "Add box" beside it. Characters keyboard,
-  automatic capitals, no autocorrect, return key submits. Trim spaces before checking.
+  automatic capitals, no autocorrect, return key submits, and on an empty field
+  closes the keyboard. Trim spaces before checking. A typed code that does not match exactly is matched without case.
+- "Add box" is secondary while "Allow camera" or "Open Settings" is on screen.
 - Saved clears the input and keeps the keyboard open for the next code. Refused keeps the text and selects it.
 
 ## Screens
@@ -400,34 +405,44 @@ Order follows the hands: aim at the top, answer in the middle, manual entry at t
 
 There is no scan button: the camera reads as soon as the screen opens. There is no sync bar either (see the spec), so
 "Pending" in the panel and the strip carry that job. The wording is the same online and offline: a scan is always saved
-and pending first.
+and pending first. If a sync settles it while it is still on the panel, the panel says so. A newer result is never
+replaced by an earlier scan's answer: the strip and Delivery show that one.
 
 | Result | Tone | Title | Detail |
 |---|---|---|---|
 | Ready | Ready | `Point the camera at one box label` | `Or type the code below.` |
+| Ready, while typing or without a working camera | Ready | `Type a box code` | `It is printed on the box label.` |
 | Saved | Saved | `Saved. Pending` | Code, then product and weight |
-| Empty code | Notice | `No code entered` | `Type the code printed on the box label.` |
+| Saved, then accepted by the server | Saved | `Saved. Synced` | Same |
+| Saved, then rejected by the server | Stop | `Rejected` | Code, the reason from the Delivery table, `Set this box aside and tell your supervisor.` Announced, no vibration |
+| Empty code, with "Add box" | Notice | `No code entered` | `Type the code printed on the box label.` |
 | Scanned here for this delivery | Notice | `Already scanned` | Code, `You do not need to scan it again.` |
 | Scanned here for another delivery | Stop | `Already scanned for D-1001` | Code, `Set this box aside and tell your supervisor.` |
 | Received, by the last download | Notice | `Already received` | Code, `Received on 29 Dec at 09:20.` |
 | Received in another delivery, by the last download | Stop | `Already received in D-1001` | Code, `Set this box aside and tell your supervisor.` |
-| Not on this list | Stop | `Not on this packing list` | Code, `Set this box aside and tell your supervisor.` |
+| Not on this list | Stop | `Not on this packing list` | Code, `Set this box aside and tell your supervisor.` Typed: `Check the code. If it is right, set this box aside and tell your supervisor.` |
 | Delivery closed | Stop | `Delivery closed` | Code, `No more boxes can be added. Set this box aside and tell your supervisor.` |
-| Write failed | Stop | `Not saved` | Code, `The phone could not save this box. Scan it again. If this repeats, tell your supervisor.` |
+| Write failed | Stop | `Not saved` | Code, `The phone could not save this box. Move the camera away, then scan it again. If this repeats, tell your supervisor.` Typed: `Try again.` in place of the second sentence |
 
-| Camera state | In the camera area. The manual field always works |
+| Camera state | In the camera area. The manual field works in all but the last |
 |---|---|
 | Permission not asked | **Scan with the camera** / `Allow camera access, or type codes below.` / [Allow camera] |
 | Denied, can ask again | Same as above |
 | Denied, cannot ask again | **Camera is off for this app** / `Turn it on in Settings, or type codes below.` / [Open Settings] |
 | No camera, or it failed to start | **No camera available** / `Type codes below.` |
+| Delivery closed | **Delivery closed** / `No more boxes can be added.` The camera and the input go. The strip and the last result stay |
 
 - **Loading** and **Delivery not found**: as on Delivery.
 - **Keyboard open**: the camera area collapses to zero height but stays mounted. The panel and the input must both be
-  visible above the keyboard on a 360 x 640 dp screen.
-- **Screen reader**: title, result panel, summary, input, "Add box", then camera area. The camera is labelled "Camera.
-  Point it at one box label." Announce each result once with `AccessibilityInfo.announceForAccessibility`: "Saved.
-  Pending. BOX-000104. Rice 10 kilograms." Do not also make the panel a live region, or it is read twice.
+  visible above the keyboard on a 360 x 640 dp screen, so with little room the strip and summary are hidden. If there is
+  still no room for both, as with large text, the top of the result shows after each code, and the input comes back with
+  the next key or touch.
+- **Back to the camera**: return on an empty field, a drag, or a tap outside the field. When there is room, also a
+  secondary 48 dp button, `Use camera`, above the panel.
+- **Screen reader**: title, camera area, result panel, summary, input, "Add box", as on screen. The camera is labelled
+  "Camera. Point it at one box label." Announce each result once with `AccessibilityInfo.announceForAccessibility`:
+  "Saved. Pending. BOX-000104. Rice 10 kilograms, 10.000 kilograms." Do not also make the panel a live
+  region, or it is read twice.
 
 ### 4. Review and close
 
@@ -554,7 +569,7 @@ The box strip, the half-fill mark, the ink bar for offline and the weighted code
 | 4 | The sign of the difference in grams is not defined | T03 defines it as packing list minus invoice. Screens turn it into "lighter" or "heavier" |
 | 5 | `GET /deliveries` returns each box's `receivedAt`, but a barcode can be on two lists | Match on delivery and barcode. Otherwise the shared box looks received in both deliveries |
 | 6 | One rejection rule covers a box scanned on this phone for any delivery, but the copy differs | `db.ts` (T09) returns the other delivery's ID with the refusal |
-| 7 | Hiding "Scan boxes" on a closed delivery makes the "Delivery closed" refusal rare | T13 tests it by closing the delivery from another client while Scan is open |
+| 7 | Hiding "Scan boxes" on a closed delivery makes the "Delivery closed" refusal rare | Scan hides the input too once the phone knows. The refusal is left for a code sent just before that, and is checked by a unit test |
 | 8 | A flashlight button and a scan sound would help in dim, noisy places. The spec has neither | Not added. The owner may decide after T16 |
 | 9 | In dark mode the offline bar is a large, almost white area, which may be too bright in a dim aisle | Judge it on a phone in T16 |
 

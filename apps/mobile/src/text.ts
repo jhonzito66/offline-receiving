@@ -1,6 +1,7 @@
 import type { ProductComparison } from '@offline-receiving/shared'
 import type { ApiErrorKind } from './api.ts'
 import type { BoxCounts, BoxStatus } from './boxes.ts'
+import type { ScanPanel } from './components/scan-result-panel.tsx'
 import type { StoredScan } from './db.ts'
 
 const MONTHS = [
@@ -92,8 +93,8 @@ export function speak(parts: (string | false | null | undefined)[]) {
 }
 
 /** The label of `ScanResultPanel`. Announce this same text after each scan. */
-export function speakScanResult({ title, code, detail }: { title: string; code?: string; detail: string }) {
-  return speak([title, code, detail])
+export function speakScanResult({ title, code, detail, next }: ScanPanel) {
+  return speak([title, code, detail, next])
 }
 
 /** "2 scans synced. 1 rejected.", or null when no scan was settled between the two reads. */

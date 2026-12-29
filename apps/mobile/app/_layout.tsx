@@ -50,6 +50,7 @@ export default function RootLayout() {
             name="delivery/[id]/review"
             options={({ route }) => ({ title: `Review ${deliveryId(route)}` })}
           />
+          <Stack.Screen name="delivery/[id]/scan" options={({ route }) => ({ title: `Scan ${deliveryId(route)}` })} />
         </Stack>
       </AppDataProvider>
     </ThemeProvider>

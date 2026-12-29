@@ -1,6 +1,6 @@
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { speakScanResult } from '../text.ts'
-import { useColors } from '../theme.ts'
+import { useColors, useTextScale } from '../theme.ts'
 import { AppText, Code } from './app-text.tsx'
 import { BoxMark } from './box-mark.tsx'
 
@@ -8,12 +8,18 @@ export interface ScanPanel {
   tone: 'ready' | 'saved' | 'notice' | 'stop'
   title: string
   code?: string
-  detail: string
+  detail?: string
+  /** What the operator must do, in bold after the detail. */
+  next?: string
+  /** The state as a shape, so that the tones differ without color. */
+  mark?: 'pending' | 'synced' | 'rejected'
 }
 
 /** The answer to the last scan. The screen announces it with `speakScanResult`, so it is not a live region. */
-export function ScanResultPanel({ tone, title, code, detail }: ScanPanel) {
+export function ScanResultPanel(panel: ScanPanel) {
+  const { tone, title, code, detail, next, mark } = panel
   const colors = useColors()
+  const { stacked } = useTextScale()
   const color = tone === 'ready' ? 'ink' : 'onPanel'
   const background = {
     ready: colors.surface,
@@ -21,22 +27,29 @@ export function ScanResultPanel({ tone, title, code, detail }: ScanPanel) {
     notice: colors.panelNotice,
     stop: colors.panelStop,
   }[tone]
+  // Below the mark when the text is large, to have the full width.
+  const codeText = code && <Code variant="code" color={color} value={code} />
   return (
     <View
       accessible
-      accessibilityLabel={speakScanResult({ title, code, detail })}
+      accessibilityLabel={speakScanResult(panel)}
       style={[styles.panel, { backgroundColor: background }]}
     >
-      <View style={styles.title}>
-        {(tone === 'saved' || tone === 'stop') && (
-          <BoxMark status={tone === 'saved' ? 'pending' : 'rejected'} size={28} color={colors.onPanel} />
-        )}
-        <AppText variant="heading" color={color} style={styles.text}>
-          {title}
-        </AppText>
+      <View style={styles.row}>
+        {mark && <BoxMark status={mark} size={44} color={colors.onPanel} />}
+        <View style={styles.text}>
+          <AppText variant="heading" color={color}>
+            {title}
+          </AppText>
+          {!stacked && codeText}
+        </View>
       </View>
-      {code && <Code variant="code" color={color} value={code} />}
-      <AppText color={color}>{detail}</AppText>
+      {stacked && codeText}
+      <AppText color={color}>
+        {detail}
+        {detail && next && ' '}
+        {next && <Text style={{ fontWeight: '700' }}>{next}</Text>}
+      </AppText>
     </View>
   )
 }
@@ -44,6 +57,6 @@ export function ScanResultPanel({ tone, title, code, detail }: ScanPanel) {
 const styles = StyleSheet.create({
   // The height of a title, a code and one line of detail, so the first result does not move what is below.
   panel: { minHeight: 124, justifyContent: 'center', padding: 16 },
-  title: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   text: { flex: 1 },
 })
