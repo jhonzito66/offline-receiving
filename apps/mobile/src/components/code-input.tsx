@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Keyboard, Platform, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native'
 import { textStyles, useColors, useTextScale } from '../theme.ts'
 import { AppText } from './app-text.tsx'
@@ -22,15 +22,28 @@ export function CodeInput({ onSubmit, onEdit, variant }: Props) {
   const { stacked } = useTextScale()
   const input = useRef<TextInputInstance>(null)
   const [text, setText] = useState('')
+  /** What the field holds now. A barcode reader that works as a keyboard sends Return before React renders the last character. */
+  const latest = useRef('')
+  const [refusals, setRefusals] = useState(0)
+
+  // After rendering: the native field ignores a selection made for an older text, and the next code would join this one.
+  useEffect(() => {
+    if (refusals > 0) input.current?.setSelection(0, latest.current.length)
+  }, [refusals])
+
+  function change(value: string) {
+    latest.current = value
+    setText(value)
+  }
 
   function submit() {
     input.current?.focus()
-    if (onSubmit(text.trim())) setText('')
-    else input.current?.setSelection(0, text.length)
+    if (onSubmit(latest.current.trim())) change('')
+    else setRefusals((total) => total + 1)
   }
 
   function edit(value: string) {
-    setText(value)
+    change(value)
     onEdit()
   }
 
@@ -46,7 +59,7 @@ export function CodeInput({ onSubmit, onEdit, variant }: Props) {
           value={text}
           onChangeText={edit}
           onPressIn={onEdit}
-          onSubmitEditing={() => (text.trim() ? submit() : Keyboard.dismiss())}
+          onSubmitEditing={() => (latest.current.trim() ? submit() : Keyboard.dismiss())}
           submitBehavior="submit"
           returnKeyType="done"
           placeholder="BOX-000101"
