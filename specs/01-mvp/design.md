@@ -279,9 +279,10 @@ the code goes below the mark and the title, to have the full width. What the ope
   about 3:1 like a Code 128 label: 3 dp white border with a 1 dp black line outside, so it shows on any background. No
   corner brackets and no moving laser line. The area is black (`guideEdge`) until the picture appears.
 - The guide helps aiming but does not limit the reading area. The copy therefore asks for one label.
-- After a result, ignore the same code until it has been out of view for 1.5 seconds. A different code is accepted at
-  once, except in the 1.5 seconds after a stop result: a label still in view is answered after that, so that two labels
-  in one picture cannot hide a refusal.
+- After a result, ignore the same code until it has been out of view for 1.5 seconds. A different code on the
+  packing list is answered at its second read, and any other code when it is the only one read for half a second, because
+  a moving label can be misread. In the 1.5 seconds after a stop result it waits: a listed label still in view is
+  answered after that. A label that is not on the list gets no answer while another label is read too: aim at one label.
 - Below: visible label "Box code", input with placeholder "BOX-000000", and "Add box" beside it. Characters keyboard,
   automatic capitals, no autocorrect, return key submits, and on an empty field
   closes the keyboard. Trim spaces before checking. A typed code that does not match exactly is matched without case.

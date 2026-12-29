@@ -4,9 +4,10 @@ Checks made by hand in the running app, because the automated tests do not cover
 of network. "Pass" means that the result was seen on the screen and, where it matters, in PostgreSQL. "Failed, then fixed" means that the case was tried
 again in the running app after the fix, and passed.
 
-- **Build**: debug, with the API and PostgreSQL in Docker on the same computer
-- **iOS**: iPhone 17 Pro simulator, iOS 26.5, 2026-12-29
-- **Input**: real taps and key events sent to the simulator by the AI agent, not by a person
+- **iOS**: debug build, iPhone 17 Pro simulator, iOS 26.5, 2026-12-29
+- **Android**: release build, Pixel 7 emulator, Android 15, 2026-12-29
+- **Server**: the API and PostgreSQL in Docker on the same computer
+- **Input**: real taps and key events sent by the AI agent, not by a person
 
 ## iOS simulator
 
@@ -30,14 +31,30 @@ again in the running app after the fix, and passed.
 | Largest text: what a screen reader gets for a result and for the counts | **Failed, then fixed**: parts were joined, as in "2 of 6 received1 rejected" |
 | Landscape on delivery detail | **Failed, then fixed**: the main buttons were below the whole list |
 
+## Android emulator
+
+The emulator has a virtual camera in a virtual room. The label was an image on the wall of that room.
+
+| Check | Result |
+| --- | --- |
+| Camera permission, then reading a label with the camera, straight and from the side | Pass. The box was saved and synced |
+| Moving the camera past a label | **Failed, then fixed**: `BOX-000101` was sometimes read as `BOT0000101`, which has the same check digit, and the app said "Set this box aside". Now a code that is not on the list must be the only one read for half a second. After that: no wrong answer in 14 passes and 9 holds at the worst spot. A first fix, two equal reads, still failed in 2 of 13 passes |
+| A label that belongs to another delivery | Pass. Refused with "Not on this packing list" |
+| Airplane mode on, 3 boxes added, app force closed and opened again | Pass. All 3 are still pending |
+| Airplane mode off, without touching the app | Pass. It synced by itself: 2 accepted, 1 rejected, because another delivery had received the box |
+| Review, the confirmation dialog, the system back key, close with differences | Pass. The server shows the delivery as closed with differences |
+| The Enter key of the screen keyboard adds the box and keeps the keyboard open | Pass |
+| Text at 200%, in dark mode, on deliveries, delivery detail and scan | Pass. Nothing cut off |
+| Landscape on delivery detail and scan | Pass |
+
 ## Not checked
 
-- Android, in an emulator or on a phone
-- A real phone: camera reading, vibration, airplane mode, leaving Wi-Fi range, use with one hand
+- A real phone: a real camera and paper label, vibration, leaving Wi-Fi range, use with one hand
 - VoiceOver and TalkBack. Only the text that iOS exposes to them was read
 - Two phones at the same time: the second one was always an API client
 
 ## Known limits
 
+- If a label that is not on the list is in the picture together with another label, it gets no answer. Aim at one label.
 - Two codes sent by a reader with no pause between them are joined. The result is refused on the screen; scan again.
 - The sync bar keeps counting the rejected scans of closed deliveries.

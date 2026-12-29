@@ -110,6 +110,7 @@ time of the last successful sync, any sync error, and a "Sync now" button.
 | Wrong token, malformed batch or server error | Nothing is marked synced. Scans stay pending, the bar shows the error. |
 | Response has no result for a scan | That scan stays pending. |
 | Camera sees the same label many times a second | One scan. |
+| Camera misreads a moving label | A code on the packing list counts at its second read. Any other code is refused only when it is the only one read for half a second. |
 | Camera permission denied, or no camera | Manual entry works. The app explains how to enable the camera. |
 | First launch with no signal | Empty state explains that one connection is needed, with a retry button. |
 
