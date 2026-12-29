@@ -6,6 +6,7 @@ import { AppText } from '../src/components/app-text.tsx'
 import { BoxProgress } from '../src/components/box-strip.tsx'
 import { Message } from '../src/components/message.tsx'
 import { Screen } from '../src/components/screen.tsx'
+import { SectionTitle } from '../src/components/section-title.tsx'
 import { formatDay, join, problemText, speak, summarize } from '../src/text.ts'
 import { useColors, useTextScale } from '../src/theme.ts'
 import { useAppData } from '../src/use-app-data.ts'
@@ -19,11 +20,7 @@ export default function DeliveriesScreen() {
     <Screen>
       {deliveries.length === 0 && <NoDeliveries />}
       {sorted.filter((delivery) => delivery.status === 'open').map(row)}
-      {closed.length > 0 && (
-        <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-          Closed
-        </AppText>
-      )}
+      {closed.length > 0 && <SectionTitle>Closed</SectionTitle>}
       {closed.map(row)}
     </Screen>
   )
@@ -108,7 +105,6 @@ function DeliveryRow({ delivery }: { delivery: Delivery }) {
 }
 
 const styles = StyleSheet.create({
-  section: { paddingHorizontal: 16, paddingTop: 24, paddingBottom: 8 },
   row: { minHeight: 72, paddingHorizontal: 16, paddingVertical: 16, gap: 8, borderBottomWidth: 1 },
   title: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
   grow: { flex: 1 },

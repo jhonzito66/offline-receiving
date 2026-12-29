@@ -3,12 +3,12 @@ import { StyleSheet, View } from 'react-native'
 import { countBoxes, getBoxes } from '../../../src/boxes.ts'
 import { AppText } from '../../../src/components/app-text.tsx'
 import { BoxRow } from '../../../src/components/box-row.tsx'
-import { BoxStrip } from '../../../src/components/box-strip.tsx'
+import { BoxStrip, BoxSummary } from '../../../src/components/box-strip.tsx'
 import { Button } from '../../../src/components/button.tsx'
 import { DeliveryMissing } from '../../../src/components/delivery-missing.tsx'
 import { Screen } from '../../../src/components/screen.tsx'
 import { SectionTitle } from '../../../src/components/section-title.tsx'
-import { formatDateTime, join, speak, summarize } from '../../../src/text.ts'
+import { formatDateTime, speak, summarize } from '../../../src/text.ts'
 import { useColors, useTextScale } from '../../../src/theme.ts'
 import { useAppData } from '../../../src/use-app-data.ts'
 
@@ -34,10 +34,9 @@ export default function DeliveryScreen() {
   const others = boxes.filter((box) => box.status !== 'rejected')
   const [received, ...rest] = summarize(counts)
   if (counts.notReceived) rest.push(`${counts.notReceived} not received`)
-  // A non-breaking space, because this line wraps on most phones and the time should not stand alone.
-  const headline = delivery.closedAt
-    ? `Closed on ${formatDateTime(delivery.closedAt).replace(' at ', ' at\u00a0')}`
-    : received
+  const { closedAt } = delivery
+  const headline = closedAt ? `Closed on ${formatDateTime(closedAt)}` : received
+  if (closedAt) rest.unshift(received)
   const outcome = delivery.closedWithDifferences && 'Closed with differences'
   const complete = counts.received === counts.total
 
@@ -82,7 +81,10 @@ export default function DeliveryScreen() {
         <AppText variant="count">{headline}</AppText>
         {outcome && <AppText variant="strong">{outcome}</AppText>}
         <BoxStrip boxes={boxes} height={32} />
-        {rest.length > 0 && <AppText variant="small">{join(rest, stacked)}</AppText>}
+        <BoxSummary
+          boxes={boxes}
+          show={closedAt ? ['received', 'pending', 'rejected', 'not_received'] : ['pending', 'rejected', 'not_received']}
+        />
       </View>
 
       {rejected.length > 0 && <SectionTitle>Needs attention</SectionTitle>}

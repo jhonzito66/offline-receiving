@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, StyleSheet, Text, type TextStyle, View } from 'react-native'
 import { type Box, type CellState, countBoxes, getCellDelays } from '../boxes.ts'
 import { summarize } from '../text.ts'
 import { useColors, useTextScale } from '../theme.ts'
@@ -50,26 +50,36 @@ export function BoxStrip({ boxes, height }: Props) {
 
 /** The strip with its summary below, for Deliveries and Scan. */
 export function BoxProgress({ boxes, height }: Props) {
-  const colors = useColors()
-  const { stacked } = useTextScale()
-  const counts = countBoxes(boxes)
-  const [received] = summarize(counts)
   return (
     <View style={styles.progress}>
       <BoxStrip boxes={boxes} height={height} />
-      <AppText variant="small">
-        <Text style={{ fontWeight: '600' }}>{received}</Text>
-        {(['pending', 'rejected'] as const).map(
-          (state) =>
-            counts[state] > 0 && (
-              <Fragment key={state}>
-                {stacked ? '\n' : ' · '}
-                <Text style={{ fontWeight: '600', color: colors[state] }}>{`${counts[state]} ${state}`}</Text>
-              </Fragment>
-            ),
-        )}
-      </AppText>
+      <BoxSummary boxes={boxes} show={['received', 'pending', 'rejected']} />
     </View>
+  )
+}
+
+/** The counts to `show`, in that order. Except for received, only those that are not zero. */
+export function BoxSummary({ boxes, show }: { boxes: Box[]; show: CellState[] }) {
+  const colors = useColors()
+  const { stacked } = useTextScale()
+  const counts = countBoxes(boxes)
+  const facts: Record<CellState, [text: string | false, style: TextStyle]> = {
+    received: [summarize(counts)[0], { fontWeight: '600' }],
+    pending: [counts.pending > 0 && `${counts.pending} pending`, { fontWeight: '600', color: colors.pending }],
+    rejected: [counts.rejected > 0 && `${counts.rejected} rejected`, { fontWeight: '600', color: colors.rejected }],
+    not_received: [counts.notReceived > 0 && `${counts.notReceived} not received`, { color: colors.inkMuted }],
+  }
+  const shown = show.filter((state) => facts[state][0])
+  if (shown.length === 0) return null
+  return (
+    <AppText variant="small">
+      {shown.map((state, index) => (
+        <Fragment key={state}>
+          {index > 0 && (stacked ? '\n' : ' · ')}
+          <Text style={facts[state][1]}>{facts[state][0]}</Text>
+        </Fragment>
+      ))}
+    </AppText>
   )
 }
 

@@ -45,10 +45,10 @@ export function formatDay(day: string) {
   return dayAndMonth(date!, month! - 1)
 }
 
-/** "29 Dec at 09:20", in the phone's time zone. */
+/** "29 Dec at 09:20", in the phone's time zone. A line breaks only before "at", never inside the day or the time. */
 export function formatDateTime(time: string) {
   const date = new Date(time)
-  return `${dayAndMonth(date.getDate(), date.getMonth())} at ${clock(date)}`
+  return `${dayAndMonth(date.getDate(), date.getMonth()).replace(' ', '\u00a0')} at\u00a0${clock(date)}`
 }
 
 /** "09:12" today, "28 Dec, 09:12" otherwise. */
