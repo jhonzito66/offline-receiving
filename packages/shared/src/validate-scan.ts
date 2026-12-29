@@ -1,6 +1,7 @@
 import type { Scan } from './types.ts'
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+// Lowercase only: PostgreSQL returns UUIDs in lowercase, and results are matched to scans by exact text.
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 // Printable ASCII, which Code 128 can encode, with no space at either end.
 const CODE = /^[!-~]([ -~]*[!-~])?$/
 // PostgreSQL has no year 0000.

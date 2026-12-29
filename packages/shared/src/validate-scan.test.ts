@@ -13,11 +13,13 @@ test('a valid scan is returned without unknown fields', () => {
   assert.deepEqual(validateScan({ ...scan, extra: 1 }), { id: scan.id, scan })
   const withMilliseconds = { ...scan, scannedAt: new Date(0).toISOString() }
   assert.deepEqual(validateScan(withMilliseconds).scan, withMilliseconds)
+  const innerSpace = { ...scan, barcode: 'BOX 000101' }
+  assert.deepEqual(validateScan(innerSpace).scan, innerSpace)
 })
 
 test('without a UUID there is no ID to answer to', () => {
   const values = [null, undefined, 'text', 7, [], {}]
-  const ids = [undefined, null, 7, '', 'abc', `${scan.id}0`, `${scan.id}\n`, scan.id.replaceAll('-', '')]
+  const ids = [undefined, null, 7, '', 'abc', `${scan.id}0`, `${scan.id}\n`, scan.id.replaceAll('-', ''), scan.id.toUpperCase()]
   for (const value of [...values, ...ids.map((id) => ({ ...scan, id }))]) {
     assert.deepEqual(validateScan(value), { id: null, scan: null }, JSON.stringify(value))
   }
