@@ -17,5 +17,27 @@ services:
       timeout: 5s
       retries: 30
 
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/receiving
+      # Public, for local use only. Set API_TOKEN for anything else.
+      API_TOKEN: ${API_TOKEN:-demo-token}
+    ports:
+      # Open to the local network, so that a real phone can reach it.
+      - "${API_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:3000/health
+      # Often while starting, then rarely, because each check is logged.
+      start_period: 60s
+      start_interval: 1s
+      interval: 30s
+      timeout: 6s
+
 volumes:
   db-data:

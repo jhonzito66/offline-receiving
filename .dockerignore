@@ -1,0 +1,9 @@
+# Only what the API image needs.
+*
+!package.json
+!package-lock.json
+!apps/api
+!packages/shared
+**/node_modules
+**/.env*
+**/*.test.ts

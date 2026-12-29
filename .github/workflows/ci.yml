@@ -39,3 +39,18 @@ jobs:
       # Node tests do not show whether Metro can bundle the app.
       - run: npx expo export --platform all
         working-directory: apps/mobile
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up -d --wait --wait-timeout 120
+      - run: curl --fail --silent --show-error http://127.0.0.1:3000/health
+      - name: A wrong token is refused
+        run: |
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --header 'Authorization: Bearer wrong' http://127.0.0.1:3000/deliveries)
+          test "$status" = 401
+      - if: failure()
+        run: docker compose logs
