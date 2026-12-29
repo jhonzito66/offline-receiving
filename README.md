@@ -81,7 +81,8 @@ The screens have no automated tests. An AI agent checked them in the running app
 ## Known limits
 
 - This is a demo with invented data. It has no accounts, and a wrong scan or closing cannot be undone.
-- It was tested in an iOS simulator only. **Android, a real phone, the camera and screen readers have not been checked yet.**
+- It was tested in an iOS simulator and an Android emulator with a virtual camera. **A real phone, a real camera and screen
+  readers have not been checked yet.**
 - Rejected scans are kept only on the phone. If a phone is lost, its unsent scans are lost too.
 - It syncs only while the app is open, and each sync downloads every delivery.
 

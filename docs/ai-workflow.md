@@ -40,6 +40,7 @@ A row without a link is not added.
 | T12, T14: delivery and closing screens | The review found that a person could accept differences not yet on the screen. Fixed | [PR 14](https://github.com/jhonzito66/offline-receiving/pull/14) |
 | T13: scan screen | The review found that "Saved" for one label could at once replace "Set this box aside" for another. Fixed | [PR 15](https://github.com/jhonzito66/offline-receiving/pull/15) |
 | T15: simulator checklist | Typing fast, as a barcode reader does, lost the last character. Fixed | [PR 16](https://github.com/jhonzito66/offline-receiving/pull/16), [checklist](device-checklist.md) |
+| T15: Android checklist | The camera read a moving label as another code, and the app told the person to set a good box aside. Fixed | [PR 19](https://github.com/jhonzito66/offline-receiving/pull/19) |
 | T17: the four screens together | The app asked to set aside a box that was already counted. Fixed | [PR 17](https://github.com/jhonzito66/offline-receiving/pull/17) |
 | T18: architecture and decisions | The review found claims that were true only in some cases. Fixed | [PR 18](https://github.com/jhonzito66/offline-receiving/pull/18) |
 
@@ -61,6 +62,10 @@ A row without a link is not added.
   `BOX-00010` ([PR 16](https://github.com/jhonzito66/offline-receiving/pull/16)).
 - **Reviews of separate PRs missed problems between screens.** The blank "synced" mark and the wrong instruction passed those
   reviews. They were found later, when all four screens were checked together ([PR 17](https://github.com/jhonzito66/offline-receiving/pull/17)).
+
+- **The first fix for a misread label did not work.** Asking for two equal reads looked right and passed its test. In the emulator
+  the wrong code still came back in 2 of 13 passes. A log of 400 reads showed why, and the rule was changed
+  ([PR 19](https://github.com/jhonzito66/offline-receiving/pull/19)).
 
 ## What the owner decided
 
