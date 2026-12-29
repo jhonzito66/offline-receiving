@@ -119,6 +119,7 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 - **What**: colors and text sizes, button, status label (icon and text), sync bar, sync triggers, deliveries list. Every
   shared component the next three tasks need is made here.
 - **Design**: follow `design.md`.
+- **Note**: count pending scans with `getScans`. `getPendingScans` returns one batch, so it stops at 100.
 - **Done when**: loading, empty, offline, error and filled states are shown in PR screenshots against the real API.
 - **Depends on**: T08, T10
 
@@ -135,6 +136,7 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 - **What**: Code 128 camera scanning, permission states, manual entry, feedback by text, vibration and announcement.
   Ignore repeated reads of a label that is still in view.
 - **Design**: follow `design.md`.
+- **Note**: when `already_received` names another delivery, use the "Already received in D-1001" copy in `design.md`.
 - **Done when**: every refusal message is reachable by manual entry on a simulator, and confirmation appears only after
   the write finishes. The camera itself is left to T16.
 - **Depends on**: T11
