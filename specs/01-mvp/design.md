@@ -172,16 +172,18 @@ Deliveries.
   order received, pending, rejected, not received.
 - The strip is one image to a screen reader and is hidden, because the summary text beside it carries the same facts.
 - **Summary text**: "2 of 6 received", then only the counts that are not zero: "3 pending · 1 rejected · 1 not
-  received". A pending scan is never counted as received.
+  received". Deliveries and Scan leave out "not received", because the empty cells and the total already say it. A pending
+  scan is never counted as received.
 
 ### Sync bar
 
-Directly under the header on Deliveries, Delivery and Review. Minimum height 64. Two lines of text on the left, "Sync
-now" (48 dp) on the right. It stays in place while the list scrolls.
+Directly under the header on Deliveries, Delivery and Review. Minimum height 81 with its 1 dp rule, which fits one `strong` line
+and two `small` lines, so the page does not jump when the state changes. Text on the left, centered vertically; "Sync
+now" (48 dp) on the right. "Last sync" always starts its own line. The bar stays in place while the list scrolls.
 
 Use the first row that applies. Text in brackets appears only when the count is not zero.
 
-| State | Line 1 (`strong`) | Line 2 (`small`) | Look |
+| State | Line 1 (`strong`) | Below (`small`) | Look |
 |---|---|---|---|
 | Sending | `Sending 3 scans` | `Last sync 09:12` | `surface` |
 | Refreshing, nothing pending | `Checking for updates` | `Last sync 09:12` | `surface` |
@@ -190,8 +192,8 @@ Use the first row that applies. Text in brackets appears only when the count is 
 | Online with work left | `Online · 3 pending` [` · 1 rejected`] | `Last sync 09:12` | `surface` |
 | Online and clear | `Online` [` · 1 rejected`] | `All scans synced. Last sync 09:31`. With a rejection: `Last sync 09:31` | `surface` |
 
-- Before the first success, replace "Last sync …" with `Not synced yet`. Before any download, offline line 2 is only
-  `Not synced yet`, because the operator cannot scan.
+- Before the first success, replace "Last sync …" with `Not synced yet`. Before any download, the offline text
+  is only `Not synced yet`, because the operator cannot scan.
 - "Offline" means the phone has no network connection. A connected phone that cannot reach the API is "Sync failed".
 - "Sync now" stays available offline, since the network status can be wrong. While a sync runs it shows `Syncing` and
   ignores presses.
@@ -258,7 +260,8 @@ stays until the next result. Its space is reserved from the start, so nothing be
 
 ### Viewfinder and manual entry
 
-- Camera fills the width. Height is 36% of the window, at least 160 and at most 300. One static guide, 78% wide and
+- Camera fills the width and takes all the height the rest of the screen leaves, at least 160. This keeps manual entry
+  at the bottom, near the thumb, on tall phones. One static guide, 78% wide and
   about 3:1 like a Code 128 label: 3 dp white border with a 1 dp black line outside, so it shows on any background. No
   corner brackets and no moving laser line.
 - The guide helps aiming but does not limit the reading area. The copy therefore asks for one label.
@@ -280,8 +283,9 @@ Order: what the phone knows (sync bar), then work to do. Open deliveries first b
 +--------------------------------------+
 | Deliveries                           |
 |######################################|  offline: solid ink
-|# Offline · 3 pending     [Sync now] #|
-|# Saved on this phone. Last sync 09:12|
+|# Offline · 3 pending                #|
+|# Saved on this phone.    [Sync now] #|
+|# Last sync 09:12                    #|
 |######################################|
 | Northpine Foods                 Open |
 | D-1003 · Expected 29 Dec             |
@@ -418,8 +422,9 @@ Order: what disagrees, what is missing, what matches, and the decision at the bo
 ```
 +--------------------------------------+
 | <  Review D-1002                     |
-| Online                    [Sync now] |
-| All scans synced. Last sync 09:31    |
+| Online                               |
+| All scans synced.         [Sync now] |
+| Last sync 09:31                      |
 | 3 products differ                    |
 | Rice 10 kg                           |
 | ░Packing list is 0.500 kg lighter░░░ |
