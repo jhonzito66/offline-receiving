@@ -14,8 +14,9 @@ questions and approves the direction. This page describes the process and links 
    reproduce each problem and tests its suggested fix.
 5. **UI review.** Changes to a screen get a separate review of layout, states, wording and accessibility.
 6. **Verify.** The checks are run again before the PR is merged. The PR says what was run and what was not.
-7. **Merge.** The owner allowed the orchestrating agent to merge a PR after review and passing checks. It stops at the
-   end of each phase so the owner can look at the result. Only the owner makes the repository public.
+7. **Merge.** The owner allowed the orchestrating agent to merge a PR after review and passing checks. It stopped after
+   the first phase so the owner could look at the result. The owner then asked it to continue to the end without
+   stopping, with the same reviews. Only the owner makes the repository public.
 
 ## Evidence
 
@@ -34,3 +35,31 @@ A row without a link is not added.
 | T08: list and close deliveries | No box added after a close in 1,149 random rounds. The review found a test that passed without the lock it was meant to prove. Fixed | [PR 11](https://github.com/jhonzito66/offline-receiving/pull/11) |
 | T09: phone database | The review found that a box received in another delivery was confirmed as saved. Fixed | [PR 7](https://github.com/jhonzito66/offline-receiving/pull/7) |
 | T10: sync engine | No scan lost in 400 random rounds. The review found up to 199 requests in one run when the API refused a batch. Fixed | [PR 9](https://github.com/jhonzito66/offline-receiving/pull/9) |
+| T11: deliveries screen | The review found that a sync asked for during a dying request was not tried again. Fixed | [PR 13](https://github.com/jhonzito66/offline-receiving/pull/13) |
+| T12, T14: delivery and closing screens | The review found that a person could accept differences not yet on the screen. Fixed | [PR 14](https://github.com/jhonzito66/offline-receiving/pull/14) |
+| T13: scan screen | The review found that "Saved" for one label could at once replace "Set this box aside" for another. Fixed | [PR 15](https://github.com/jhonzito66/offline-receiving/pull/15) |
+| T15: simulator checklist | Typing fast, as a barcode reader does, lost the last character. Fixed | [PR 16](https://github.com/jhonzito66/offline-receiving/pull/16), [checklist](device-checklist.md) |
+| T17: the four screens together | The app asked to set aside a box that was already counted. Fixed | [PR 17](https://github.com/jhonzito66/offline-receiving/pull/17) |
+
+## Three findings that changed the code
+
+- **A box confirmed as saved, but already received elsewhere.** The phone already had the data to know it. The reviewer
+  wrote the case, and the app now refuses the box at once ([PR 7](https://github.com/jhonzito66/offline-receiving/pull/7)).
+- **A test that proved nothing.** It passed even without the lock that it was written to check. The reviewer removed the lock and
+  the test stayed green, so the test was rewritten ([PR 11](https://github.com/jhonzito66/offline-receiving/pull/11)).
+- **An instruction that was wrong for the person.** If another phone had received a box in the same delivery, the app said "Set
+  this box aside". The spec asked for that text after every rejection. Two agents found it separately, one of them while
+  writing the architecture page ([PR 17](https://github.com/jhonzito66/offline-receiving/pull/17)).
+
+## What the agents got wrong
+
+- **147 passing tests and two reviews missed a lost character.** The screen reviews called the functions or sent simulated
+  events. The first real typing in the app showed `BOX-000101` on the screen and checked `BOX-00010`
+  ([PR 16](https://github.com/jhonzito66/offline-receiving/pull/16)).
+- **Each screen was reviewed alone first.** The blank "synced" mark and the wrong instruction were seen only when all four were
+  reviewed together ([PR 17](https://github.com/jhonzito66/offline-receiving/pull/17)).
+
+## What the owner decided
+
+The [open questions](../specs/01-mvp/spec.md#open-questions) list the answers. The owner approved the
+[design guide](../specs/01-mvp/design.md) before any screen was built. Deployment and publishing wait for the owner.
