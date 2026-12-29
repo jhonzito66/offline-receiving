@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 import { countScans } from '../boxes.ts'
-import { describeSync, join } from '../text.ts'
+import { describeSync, join, speakSync } from '../text.ts'
 import { useColors, useTextScale } from '../theme.ts'
 import { useAppData } from '../use-app-data.ts'
 import { AppText } from './app-text.tsx'
@@ -11,7 +11,8 @@ export function SyncBar() {
   const colors = useColors()
   const { stacked } = useTextScale()
   const { scans, syncNow, ...state } = useAppData()
-  const { look, title, lines } = describeSync({ ...state, ...countScans(scans) })
+  const bar = describeSync({ ...state, ...countScans(scans) })
+  const { look, title, lines } = bar
   const offline = look === 'offline'
   const background = { plain: colors.surface, offline: colors.ink, failed: colors.attentionTint }[look]
   const small = { plain: 'inkMuted', offline: 'onInk', failed: 'ink' } as const
@@ -24,7 +25,7 @@ export function SyncBar() {
         { backgroundColor: background, borderColor: offline ? colors.ink : colors.rule },
       ]}
     >
-      <View accessible accessibilityLabel={[title.join(', '), ...lines].join('. ')} style={!stacked && styles.text}>
+      <View accessible accessibilityLabel={speakSync(bar)} style={!stacked && styles.text}>
         <AppText variant="strong" color={offline ? 'onInk' : 'ink'}>
           {join(title, stacked)}
         </AppText>
@@ -34,23 +35,26 @@ export function SyncBar() {
           </AppText>
         ))}
       </View>
-      <View style={!stacked && styles.button}>
-        <Button
-          label="Sync now"
-          busyLabel={state.syncing && 'Syncing'}
-          onPress={() => void syncNow()}
-          variant="secondary"
-          height={48}
-          onInk={offline}
-        />
-      </View>
+      {state.settings && (
+        <View style={!stacked && styles.button}>
+          <Button
+            label="Sync now"
+            busyLabel={state.syncing && 'Syncing'}
+            onPress={() => void syncNow({ announce: true })}
+            variant="secondary"
+            height={48}
+            onInk={offline}
+          />
+        </View>
+      )}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  bar: { minHeight: 81, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bar: { paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1 },
+  // Fits a failure with pending scans, so the page does not jump when the state changes.
+  row: { minHeight: 105, flexDirection: 'row', alignItems: 'center', gap: 12 },
   column: { gap: 12, paddingVertical: 12 },
   text: { flex: 1 },
   // Wide enough for both labels, so the button does not change size.

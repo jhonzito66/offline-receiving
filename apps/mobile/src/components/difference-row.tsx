@@ -1,6 +1,6 @@
 import type { ProductComparison } from '@offline-receiving/shared'
 import { StyleSheet, View } from 'react-native'
-import { describeDifference, formatWeight, spoken } from '../text.ts'
+import { describeDifference, formatWeight, speak } from '../text.ts'
 import { useColors, useTextScale } from '../theme.ts'
 import { AppText } from './app-text.tsx'
 import { StatusLabel } from './status-label.tsx'
@@ -18,7 +18,7 @@ export function DifferenceRow({ item }: { item: ProductComparison }) {
 
   if (result === 'match') {
     return (
-      <View accessible accessibilityLabel={spoken(`${productName}. ${invoice}. ${finding}`)} style={box}>
+      <View accessible accessibilityLabel={speak([productName, invoice, finding])} style={box}>
         <View style={line}>
           <AppText variant="strong" style={!stacked && styles.name}>
             {productName}
@@ -32,7 +32,7 @@ export function DifferenceRow({ item }: { item: ProductComparison }) {
   return (
     <View
       accessible
-      accessibilityLabel={spoken(`${productName}. ${finding}. Invoice ${invoice}. Packing list ${packingList}`)}
+      accessibilityLabel={speak([productName, finding, `Invoice ${invoice}`, `Packing list ${packingList}`])}
       style={box}
     >
       <AppText variant="strong">{productName}</AppText>
@@ -41,17 +41,19 @@ export function DifferenceRow({ item }: { item: ProductComparison }) {
           {finding}
         </AppText>
       </View>
-      {[
-        ['Invoice', invoice],
-        ['Packing list', packingList],
-      ].map(([name, weight]) => (
-        <View key={name} style={line}>
-          <AppText color="inkMuted" style={!stacked && styles.name}>
-            {name}
-          </AppText>
-          <AppText>{weight}</AppText>
-        </View>
-      ))}
+      <View style={stacked && styles.pairs}>
+        {[
+          ['Invoice', invoice],
+          ['Packing list', packingList],
+        ].map(([name, weight]) => (
+          <View key={name} style={line}>
+            <AppText color="inkMuted" style={!stacked && styles.name}>
+              {name}
+            </AppText>
+            <AppText>{weight}</AppText>
+          </View>
+        ))}
+      </View>
     </View>
   )
 }
@@ -60,6 +62,7 @@ const styles = StyleSheet.create({
   box: { minHeight: 64, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   column: { alignItems: 'flex-start' },
+  pairs: { gap: 8 },
   name: { flex: 1 },
   finding: { marginVertical: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 4 },
 })

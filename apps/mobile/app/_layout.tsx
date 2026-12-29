@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { setBackgroundColorAsync } from 'expo-system-ui'
 import { type ReactNode, useEffect } from 'react'
 import { ScrollView, StatusBar, useColorScheme } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Message } from '../src/components/message.tsx'
 import { textStyles, useColors } from '../src/theme.ts'
 import { AppDataProvider, useAppData } from '../src/use-app-data.ts'
@@ -53,9 +54,10 @@ export default function RootLayout() {
 /** Without the phone's database no screen can tell the truth, so all of them show the same message. */
 function DatabaseGuard({ children }: { children: ReactNode }) {
   const { databaseFailed } = useAppData()
+  const { bottom, left, right } = useSafeAreaInsets()
   if (!databaseFailed) return children
   return (
-    <ScrollView>
+    <ScrollView contentContainerStyle={{ paddingBottom: bottom, paddingLeft: left, paddingRight: right }}>
       <Message
         title="Cannot read saved deliveries"
         text="Close the app and open it again. Do not uninstall it, or unsent scans will be lost."

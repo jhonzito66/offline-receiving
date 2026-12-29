@@ -9,8 +9,11 @@ const FILL: Record<Mark, number> = { not_received: 0, rejected: 0, pending: 0.5,
 
 interface Props {
   status: Mark
-  /** 20 is the mark beside a word, with a check when full. A cell of the strip sets its own size. */
+  /** For a cell of the strip, which sets its own width and height and has no check. */
   style?: ViewStyle
+  size?: number
+  /** Instead of the color of the status, for a mark on a colored background. */
+  color?: string
   /** Milliseconds before a change of status is drawn. */
   delay?: number
   /** Animate a change of status. It never animates when it first appears. */
@@ -18,7 +21,7 @@ interface Props {
 }
 
 /** The state of a box as a shape. Hidden from screen readers, so always put the word next to it. */
-export function BoxMark({ status, style, delay = 0, animated = false }: Props) {
+export function BoxMark({ status, style, size = 20, color: fixedColor, delay = 0, animated = false }: Props) {
   const colors = useColors()
   const [shown, setShown] = useState(status)
   const fill = useAnimatedValue(FILL[status])
@@ -41,7 +44,7 @@ export function BoxMark({ status, style, delay = 0, animated = false }: Props) {
     return () => clearTimeout(timer)
   }, [shown, status, animated, delay, fill])
 
-  const color = {
+  const statusColor = {
     not_received: colors.outline,
     pending: colors.pending,
     rejected: colors.rejected,
@@ -49,9 +52,10 @@ export function BoxMark({ status, style, delay = 0, animated = false }: Props) {
     received: colors.synced,
     match: colors.synced,
   }[shown]
+  const color = fixedColor ?? statusColor
 
   return (
-    <View aria-hidden style={[styles.mark, { borderColor: color }, style]}>
+    <View aria-hidden style={[styles.mark, { width: size, height: size, borderColor: color }, style]}>
       <Animated.View style={[styles.fill, { backgroundColor: color, transform: [{ scaleY: fill }] }]} />
       {shown === 'rejected' && <View style={[styles.bar, { backgroundColor: color }]} />}
       {!style && FILL[shown] === 1 && <View style={[styles.check, { borderColor: colors.onStatus }]} />}
@@ -60,7 +64,7 @@ export function BoxMark({ status, style, delay = 0, animated = false }: Props) {
 }
 
 const styles = StyleSheet.create({
-  mark: { width: 20, height: 20, borderWidth: 2, borderRadius: 3, overflow: 'hidden' },
+  mark: { borderWidth: 2, borderRadius: 3, overflow: 'hidden' },
   fill: { ...StyleSheet.absoluteFill, transformOrigin: 'bottom' },
   bar: { position: 'absolute', left: 0, right: 0, top: '33%', height: '34%' },
   check: {

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { StyleSheet, TextInput, type TextInputInstance, View } from 'react-native'
+import { Platform, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native'
 import { textStyles, useColors, useTextScale } from '../theme.ts'
 import { AppText } from './app-text.tsx'
 import { Button } from './button.tsx'
@@ -26,6 +26,8 @@ export function CodeInput({ onSubmit }: { onSubmit: (code: string) => boolean })
       <View style={stacked ? styles.column : styles.row}>
         <TextInput
           ref={input}
+          // Missing from the types. Without it, large text on iOS grows more here than in `AppText`.
+          {...{ dynamicTypeRamp: 'body' }}
           accessibilityLabel="Box code"
           value={text}
           onChangeText={setText}
@@ -34,7 +36,10 @@ export function CodeInput({ onSubmit }: { onSubmit: (code: string) => boolean })
           returnKeyType="done"
           placeholder="BOX-000101"
           placeholderTextColor={colors.inkMuted}
-          selectionColor={colors.pending}
+          // Android paints this as a solid color behind the text. iOS makes it transparent.
+          selectionColor={Platform.OS === 'android' ? colors.rule : colors.ink}
+          cursorColor={colors.ink}
+          selectionHandleColor={colors.ink}
           autoCapitalize="characters"
           autoCorrect={false}
           spellCheck={false}

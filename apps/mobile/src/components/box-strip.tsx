@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native'
 import { type Box, type CellState, countBoxes, getCellDelays } from '../boxes.ts'
-import { join, summarize } from '../text.ts'
-import { useTextScale } from '../theme.ts'
+import { summarize } from '../text.ts'
+import { useColors, useTextScale } from '../theme.ts'
 import { AppText } from './app-text.tsx'
 import { BoxMark } from './box-mark.tsx'
 
-const MAX_CELLS = 30
+/** With more, a cell on a 360 dp screen is too narrow for its shape to be seen. */
+const MAX_CELLS = 20
 const SEGMENTS: CellState[] = ['received', 'pending', 'rejected', 'not_received']
 
 interface Props {
@@ -49,14 +50,24 @@ export function BoxStrip({ boxes, height }: Props) {
 
 /** The strip with its summary below, for Deliveries and Scan. */
 export function BoxProgress({ boxes, height }: Props) {
+  const colors = useColors()
   const { stacked } = useTextScale()
-  const [received, ...rest] = summarize(countBoxes(boxes))
+  const counts = countBoxes(boxes)
+  const [received] = summarize(counts)
   return (
     <View style={styles.progress}>
       <BoxStrip boxes={boxes} height={height} />
       <AppText variant="small">
         <Text style={{ fontWeight: '600' }}>{received}</Text>
-        {join(['', ...rest], stacked)}
+        {(['pending', 'rejected'] as const).map(
+          (state) =>
+            counts[state] > 0 && (
+              <Fragment key={state}>
+                {stacked ? '\n' : ' · '}
+                <Text style={{ fontWeight: '600', color: colors[state] }}>{`${counts[state]} ${state}`}</Text>
+              </Fragment>
+            ),
+        )}
       </AppText>
     </View>
   )

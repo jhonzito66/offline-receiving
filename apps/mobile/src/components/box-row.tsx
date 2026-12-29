@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 import type { Box } from '../boxes.ts'
-import { describeRejection, formatWeight, join, NEXT_STEP, spoken, statusWords } from '../text.ts'
+import { describeRejection, formatWeight, join, NEXT_STEP, speak, statusWords } from '../text.ts'
 import { useColors, useTextScale } from '../theme.ts'
 import { AppText, Code } from './app-text.tsx'
 import { StatusLabel } from './status-label.tsx'
@@ -15,12 +15,12 @@ export function BoxRow({ box }: { box: Box }) {
   const rejected = status === 'rejected' && reason
   const note =
     status === 'received' ? 'Not scanned on this phone' : reason && !rejected && `Earlier scan rejected: ${reason}`
-  const label = [barcode, product.join(', '), statusWords[status], rejected && `${reason} ${NEXT_STEP}`, note]
+  const label = speak([barcode, product.join(', '), statusWords[status], rejected, rejected && NEXT_STEP, note])
 
   return (
     <View
       accessible
-      accessibilityLabel={spoken(label.filter(Boolean).join('. '))}
+      accessibilityLabel={label}
       style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.rule }]}
     >
       <View style={stacked ? styles.column : styles.row}>

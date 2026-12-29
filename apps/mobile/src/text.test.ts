@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { StoredScan } from './db.ts'
 import {
   count,
   describeDifference,
   describeRejection,
+  describeSettled,
   describeSync,
   formatDateTime,
   formatDay,
   formatTime,
   formatWeight,
+  speak,
+  speakScanResult,
+  speakSync,
   spoken,
   summarize,
   type SyncState,
@@ -93,6 +98,34 @@ test('the sync bar uses the first state that applies', () => {
   ]
   for (const [changes, look, title, lines] of cases) {
     const bar = describeSync({ ...online, ...changes }, NOW)
-    assert.deepEqual([bar.look, bar.title.join(' · '), bar.lines], [look, title, lines])
+    assert.deepEqual([bar.look, bar.title.join(' · ').replaceAll('\u00a0', ' '), bar.lines], [look, title, lines])
   }
+})
+
+test('a label has one full stop after each sentence and leaves out empty parts', () => {
+  assert.equal(
+    speak(['BOX-000101', 'Rice 10 kg · 10.000 kg', false, null, 'Tell your supervisor.']),
+    'BOX-000101. Rice 10 kilograms, 10.000 kilograms. Tell your supervisor.',
+  )
+  assert.equal(speak([null, false]), '')
+  assert.equal(
+    speakSync({ look: 'offline', title: ['Offline', '3\u00a0pending'], lines: ['Saved on this phone.', 'Last sync 09:02'] }),
+    'Offline, 3 pending. Saved on this phone. Last sync 09:02.',
+  )
+  assert.equal(
+    speakScanResult({ title: 'Saved. Pending', code: 'BOX-000104', detail: 'Rice 10 kg · 10.000 kg' }),
+    'Saved. Pending. BOX-000104. Rice 10 kilograms, 10.000 kilograms.',
+  )
+})
+
+test('the end of a sync names only the scans settled since the last one', () => {
+  const scans = (...statuses: StoredScan['status'][]) => statuses.map((status) => ({ status }) as StoredScan)
+  const before = scans('rejected', 'pending', 'pending', 'pending')
+  assert.equal(describeSettled(before, before), null)
+  assert.equal(
+    describeSettled(before, scans('rejected', 'synced', 'synced', 'rejected')),
+    '2 scans synced. 1 rejected.',
+  )
+  assert.equal(describeSettled(before, scans('rejected', 'synced', 'pending', 'pending')), '1 scan synced.')
+  assert.equal(describeSettled(before, scans('rejected', 'pending', 'rejected', 'pending')), '1 scan rejected.')
 })

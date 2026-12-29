@@ -3,9 +3,11 @@ import Constants from 'expo-constants'
 import { randomUUID } from 'expo-crypto'
 import { addNetworkStateListener, getNetworkStateAsync } from 'expo-network'
 import { openDatabaseSync } from 'expo-sqlite'
-import { createContext, createElement, type ReactNode, useContext, useEffect, useState } from 'react'
-import { AppState } from 'react-native'
+import { useSegments } from 'expo-router'
+import { createContext, createElement, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
+import { AccessibilityInfo, AppState } from 'react-native'
 import { type ApiSettings, getApiSettings } from './api.ts'
+import { countScans } from './boxes.ts'
 import {
   createTables,
   type Database,
@@ -17,7 +19,7 @@ import {
   type StoredScan,
 } from './db.ts'
 import { sync } from './sync.ts'
-import type { SyncProblem } from './text.ts'
+import { describeSettled, describeSync, speak, speakSync, type SyncProblem } from './text.ts'
 
 const RETRY_MS = 30_000
 const REFRESH_MS = 250
@@ -39,8 +41,8 @@ export interface AppData extends LocalData {
   problem: SyncProblem | null
   /** For `closeDelivery`. Null in a release build made without an API address. */
   settings: ApiSettings | null
-  /** Never rejects: a failure becomes `problem`. */
-  syncNow: () => Promise<void>
+  /** Never rejects: a failure becomes `problem`. With `announce`, for a button, screen readers hear how it ended. */
+  syncNow: (options?: { announce?: boolean }) => Promise<void>
   /** Returns `saved` only after the write, then syncs if there is a network. Throws when the box was not saved. */
   saveBox: (deliveryId: string, barcode: string) => SaveScanResult
 }
@@ -84,8 +86,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [connected, setConnected] = useState<boolean | null>(null)
   const hasPending = local?.scans.some((scan) => scan.status === 'pending') ?? false
 
-  const [syncNow] = useState(() => async () => {
+  /** How many syncs the user asked for. */
+  const [requests, setRequests] = useState(0)
+  const [syncNow] = useState<AppData['syncNow']>(() => async ({ announce = false } = {}) => {
     if (!db || !settings) return
+    if (announce) setRequests((value) => value + 1)
     setRunning(true)
     try {
       setProblem(await sync(db, settings))
@@ -151,5 +156,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     syncNow,
     saveBox,
   }
+
+  const scans = local?.scans
+  const bar = speakSync(describeSync({ ...value, ...countScans(value.scans) }))
+  const [screen, , nested] = useSegments() as string[]
+  const onDelivery = screen === 'delivery' && !nested
+  const announced = useRef({ scans, requests })
+  // One announcement for each sync, because a second one would cut off the first.
+  useEffect(() => {
+    if (running || !scans) return
+    const settled = onDelivery && describeSettled(announced.current.scans ?? [], scans)
+    const text = speak([settled, requests !== announced.current.requests && bar])
+    announced.current = { scans, requests }
+    if (text) AccessibilityInfo.announceForAccessibility(text)
+  }, [running, scans, requests, onDelivery, bar])
+
   return createElement(AppDataContext.Provider, { value }, children)
 }
