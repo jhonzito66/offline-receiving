@@ -69,6 +69,15 @@ function readLocalData(): LocalData | null {
   }
 }
 
+/** Moves with every row this app writes, so a read that would change nothing can be skipped. Null if it fails. */
+function countChanges(): number | null {
+  try {
+    return db?.getFirstSync<{ total: number }>('SELECT total_changes() AS total')?.total ?? null
+  } catch {
+    return null
+  }
+}
+
 const AppDataContext = createContext<AppData | null>(null)
 
 export function useAppData(): AppData {
@@ -112,10 +121,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   // On launch, when the network returns, and when the app returns to the foreground.
   useEffect(() => {
-    if (!connected) return
-    void syncNow()
+    if (connected) void syncNow()
     const listener = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void syncNow()
+      if (state !== 'active') return
+      // Even without a sync, so that "Last sync 17:40" becomes "28 Dec, 17:40" on the next day.
+      setLocal(readLocalData())
+      if (connected) void syncNow()
     })
     return () => listener.remove()
   }, [connected, syncNow])
@@ -131,7 +142,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // The sync engine reports only its end, so this is how the screens see each batch settle.
   useEffect(() => {
     if (!running) return
-    const timer = setInterval(() => setLocal(readLocalData()), REFRESH_MS)
+    let seen = countChanges()
+    const timer = setInterval(() => {
+      const changes = countChanges()
+      if (changes === null || changes === seen) return
+      const data = readLocalData()
+      // One failed read must not replace the screen. The end of the sync reads again.
+      if (!data) return
+      seen = changes
+      setLocal(data)
+    }, REFRESH_MS)
     return () => clearInterval(timer)
   }, [running])
 

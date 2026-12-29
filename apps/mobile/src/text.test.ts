@@ -1,3 +1,4 @@
+import type { ProductComparison } from '@offline-receiving/shared'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { StoredScan } from './db.ts'
@@ -48,20 +49,32 @@ test('the summary leaves out counts that are zero', () => {
   assert.equal(count('box', 'boxes', 0), '0 boxes')
 })
 
-test('a rejection names the delivery that received the box', () => {
-  assert.equal(
-    describeRejection({ id: '1', status: 'rejected', reason: 'already_received', receivedAt: TODAY, deliveryId: 'D-1001' }),
-    'Already received in D-1001 on 29 Dec at 09:02.',
-  )
-})
+test('every rejection and every difference has its own words', () => {
+  const rejections: [NonNullable<StoredScan['rejection']>, string][] = [
+    [
+      { id: '1', status: 'rejected', reason: 'already_received', receivedAt: TODAY, deliveryId: 'D-1001' },
+      'Already received in D-1001 on 29 Dec at 09:02.',
+    ],
+    [
+      { id: '1', status: 'rejected', reason: 'not_on_packing_list' },
+      'The server does not have this box on this packing list.',
+    ],
+    [{ id: '1', status: 'rejected', reason: 'delivery_closed' }, 'The delivery was closed before this scan arrived.'],
+    [{ id: '1', status: 'rejected', reason: 'invalid_scan' }, 'The server could not read this scan.'],
+  ]
+  for (const [rejection, text] of rejections) assert.equal(describeRejection(rejection), text)
 
-test('a difference says its direction in words', () => {
-  const item = { productCode: 'R', productName: 'Rice', invoiceGrams: 1000, packingListGrams: 500, differenceGrams: -500 }
-  assert.equal(describeDifference({ ...item, result: 'weight_mismatch' }), 'Packing list is 0.500 kg lighter')
-  assert.equal(
-    describeDifference({ ...item, result: 'weight_mismatch', differenceGrams: 1 }),
-    'Packing list is 0.001 kg heavier',
-  )
+  const differences: [ProductComparison['result'], number, string][] = [
+    ['weight_mismatch', -500, 'Packing list is 0.500 kg lighter'],
+    ['weight_mismatch', 1, 'Packing list is 0.001 kg heavier'],
+    ['missing_on_packing_list', -1000, 'Only on the invoice'],
+    ['missing_on_invoice', 1000, 'Only on the packing list'],
+    ['match', 0, 'Match'],
+  ]
+  const product = { productCode: 'R', productName: 'Rice', invoiceGrams: 0, packingListGrams: 0 }
+  for (const [result, differenceGrams, text] of differences) {
+    assert.equal(describeDifference({ ...product, result, differenceGrams }), text)
+  }
 })
 
 test('the sync bar uses the first state that applies', () => {

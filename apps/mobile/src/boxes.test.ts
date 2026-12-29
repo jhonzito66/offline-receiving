@@ -1,4 +1,4 @@
-import type { Delivery, PackingListBox } from '@offline-receiving/shared'
+import type { Delivery, PackingListBox, RejectReason } from '@offline-receiving/shared'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { countBoxes, countScans, getBoxes, getCellDelays, sortDeliveries } from './boxes.ts'
@@ -28,7 +28,12 @@ function delivery(boxes: Record<string, string | null>, changes: Partial<Deliver
   }
 }
 
-function scan(barcode: string, status: StoredScan['status'], deliveryId = 'D-1'): StoredScan {
+function scan(
+  barcode: string,
+  status: StoredScan['status'],
+  deliveryId = 'D-1',
+  reason: Exclude<RejectReason, 'already_received'> = 'delivery_closed',
+): StoredScan {
   const id = `${deliveryId}-${barcode}-${status}`
   return {
     id,
@@ -36,7 +41,7 @@ function scan(barcode: string, status: StoredScan['status'], deliveryId = 'D-1')
     barcode,
     scannedAt: NOW,
     status,
-    rejection: status === 'rejected' ? { id, status, reason: 'delivery_closed' } : null,
+    rejection: status === 'rejected' ? { id, status, reason } : null,
   }
 }
 
@@ -83,6 +88,30 @@ test('a scanned box that left the packing list is still shown, but not in the to
   assert.equal(boxes[1]?.barcode, 'X')
   assert.equal(boxes[1]?.listed, null)
   assert.deepEqual(countBoxes(boxes), { received: 0, total: 1, pending: 0, rejected: 1, notReceived: 1 })
+})
+
+test('a synced box that left the packing list is not counted as received', () => {
+  const boxes = getBoxes(delivery({ A: null }), [scan('X', 'synced')])
+  assert.deepEqual(states(boxes), [
+    ['A', 'not_received', 'not_received'],
+    ['X', 'received', 'synced'],
+  ])
+  assert.deepEqual(countBoxes(boxes), { received: 0, total: 1, pending: 0, rejected: 0, notReceived: 1 })
+})
+
+test('a box received by another phone keeps its pending scan', () => {
+  const boxes = getBoxes(delivery({ A: NOW }), [scan('A', 'pending')])
+  assert.deepEqual(states(boxes), [['A', 'received', 'pending']])
+  assert.deepEqual(countBoxes(boxes), { received: 1, total: 1, pending: 1, rejected: 0, notReceived: 0 })
+})
+
+test('a box rejected twice shows the last reason', () => {
+  const scans = [scan('A', 'rejected'), scan('A', 'rejected', 'D-1', 'invalid_scan')]
+  assert.equal(getBoxes(delivery({ A: null }), scans)[0]?.rejection?.reason, 'invalid_scan')
+})
+
+test('boxes of different deliveries never share a count, whatever their codes', () => {
+  assert.deepEqual(countScans([scan('B C', 'pending', 'A'), scan('C', 'rejected', 'A B')]), { pending: 1, rejected: 1 })
 })
 
 test('the sync bar counts the same barcode once for each delivery, and more than one batch', () => {

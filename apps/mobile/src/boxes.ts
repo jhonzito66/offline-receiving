@@ -18,12 +18,15 @@ export interface Box {
 
 /** In packing list order, then the scanned boxes that are no longer listed. `scans` may include other deliveries. */
 export function getBoxes(delivery: Delivery, scans: StoredScan[]): Box[] {
-  const own = scans.filter((scan) => scan.deliveryId === delivery.id)
+  const own = Map.groupBy(
+    scans.filter((scan) => scan.deliveryId === delivery.id),
+    (scan) => scan.barcode,
+  )
   const listed = new Map(delivery.boxes.map((box) => [box.barcode, box]))
-  const barcodes = new Set([...listed.keys(), ...own.map((scan) => scan.barcode)])
+  const barcodes = new Set([...listed.keys(), ...own.keys()])
   return [...barcodes].map((barcode) => {
     const box = listed.get(barcode) ?? null
-    const boxScans = own.filter((scan) => scan.barcode === barcode)
+    const boxScans = own.get(barcode) ?? []
     const status = boxScans.at(-1)?.status ?? (box?.receivedAt ? 'received' : 'not_received')
     return {
       barcode,
@@ -40,6 +43,7 @@ export interface BoxCounts {
   total: number
   pending: number
   rejected: number
+  /** Only the empty cells, so not the pending and rejected boxes. Boxes missing from stock are `total - received`. */
   notReceived: number
 }
 
@@ -57,7 +61,7 @@ export function countBoxes(boxes: Box[]): BoxCounts {
 
 /** For the sync bar. A rejected box that was scanned again is no longer counted as rejected. */
 export function countScans(scans: StoredScan[]) {
-  const latest = [...new Map(scans.map((scan) => [`${scan.deliveryId} ${scan.barcode}`, scan.status])).values()]
+  const latest = [...new Map(scans.map((scan) => [`${scan.deliveryId}\n${scan.barcode}`, scan.status])).values()]
   return {
     pending: latest.filter((status) => status === 'pending').length,
     rejected: latest.filter((status) => status === 'rejected').length,
