@@ -183,7 +183,7 @@ export function describeSync(state: SyncState, now = new Date()): SyncDescriptio
   if (rejected) counts.push(`${rejected}\u00a0rejected`)
 
   if (syncing) {
-    const title = pending ? `Sending ${count('scan', 'scans', pending)}` : 'Checking for updates'
+    const title = pending ? `Sending ${count('scan', 'scans', pending).replace(' ', '\u00a0')}` : 'Checking for updates'
     return { look: 'plain', title: [title], lines: [last] }
   }
   if (!connected) {

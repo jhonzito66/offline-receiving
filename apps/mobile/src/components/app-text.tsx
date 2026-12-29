@@ -38,7 +38,8 @@ export function AppText({ variant = 'body', color = 'ink', style, ...props }: Pr
 export function Code({ value, ...props }: Omit<Props, 'children'> & { value: string }) {
   return (
     <AppText accessibilityLabel={value} {...props}>
-      {value.slice(0, -3)}
+      {/* A zero-width space: if the code does not fit, the line breaks here and the ending stays whole. */}
+      {`${value.slice(0, -3)}\u200b`}
       <Text style={{ fontWeight: '800' }}>{value.slice(-3)}</Text>
     </AppText>
   )
