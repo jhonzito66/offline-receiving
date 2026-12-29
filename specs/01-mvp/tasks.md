@@ -43,6 +43,7 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 ### T03 - Shared contract (A)
 - **Files**: `packages/shared/src/*`
 - **What**: request and response types, `compare(invoiceLines, boxes)` and `validateScan(value)`.
+- **Design note**: a difference is the packing list weight minus the invoice weight.
 - **Done when**: unit tests cover criterion 8, and invalid ID, barcode and date values.
 - **Depends on**: T02
 
@@ -61,6 +62,7 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 - **Files**: `apps/api/db/*`, `apps/api/src/db.ts`, `apps/api/src/setup-db.ts`, `apps/api/test/helpers.ts`
 - **What**: tables, constraints and seed from `plan.md`. Test helper that creates and empties the test database, with
   the `_test` name guard.
+- **Design note**: `D-1003` has at least five boxes, for the README recording.
 - **Done when**: setup can run twice with no error or duplicate, and a direct duplicate barcode insert is refused by
   PostgreSQL in a test.
 - **Depends on**: T03
@@ -85,6 +87,10 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 ### T08 - `GET /deliveries` and close (C)
 - **Files**: `apps/api/src/routes/deliveries.ts`, `apps/api/test/deliveries.test.ts`
 - **What**: both endpoints as in `plan.md`.
+- **Design note**: match `receivedAt` on delivery and barcode, or the box shared by `D-1001` and `D-1003` looks
+  received in both.
+- **Contract note**: select `expected_on::text`, because `pg` turns a date into a local midnight that can show the wrong
+  day. Return invoice lines and boxes in a fixed order: the array order is part of the contract.
 - **Done when**: criterion 6 passes, an unknown delivery returns 404, and a test shows that close waits for a scan held
   open by another connection. With T07, this covers criterion 5.
 - **Depends on**: T06
@@ -92,6 +98,7 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 ### T09 - Local database (B, mobile)
 - **Files**: `apps/mobile/src/db.ts`, `apps/mobile/src/db.test.ts`
 - **What**: create tables, save a scan with the refusal rules, list pending scans, apply results, replace deliveries.
+- **Design note**: when a box was already scanned for another delivery, the refusal includes that delivery's ID.
 - **Done when**: tests on `node:sqlite` cover every refusal, scanning again after a rejection, results applied in one
   transaction, and pending scans surviving a delivery download and a reopened database file.
 - **Depends on**: T03
@@ -99,6 +106,7 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 ### T10 - Sync engine (B, mobile)
 - **Files**: `apps/mobile/src/api.ts`, `apps/mobile/src/sync.ts`, `apps/mobile/src/sync.test.ts`
 - **What**: the five steps in `plan.md`, plus API address and token settings, and the close call.
+- **Design note**: expose the kind of sync error, not only its text, so the sync bar can word it.
 - **Done when**: criterion 9 passes, and tests cover more than 100 pending scans, a retry with the same IDs after a lost
   answer, two simultaneous calls sharing one run, and no endless loop when nothing settles.
 - **Depends on**: T09
@@ -110,12 +118,14 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
   `apps/mobile/src/use-app-data.ts`, `apps/mobile/src/components/*`
 - **What**: colors and text sizes, button, status label (icon and text), sync bar, sync triggers, deliveries list. Every
   shared component the next three tasks need is made here.
+- **Design**: follow `design.md`.
 - **Done when**: loading, empty, offline, error and filled states are shown in PR screenshots against the real API.
 - **Depends on**: T08, T10
 
 ### T12 - Delivery screen (D)
 - **Files**: `apps/mobile/app/delivery/[id]/index.tsx`
 - **What**: progress and box list, with rejected boxes first and their reason in plain words.
+- **Design**: follow `design.md`.
 - **Done when**: pending, synced, rejected, received by another phone, not received and closed states are in PR
   screenshots.
 - **Depends on**: T11
@@ -124,14 +134,16 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 - **Files**: `apps/mobile/app/delivery/[id]/scan.tsx`
 - **What**: Code 128 camera scanning, permission states, manual entry, feedback by text, vibration and announcement.
   Ignore repeated reads of a label that is still in view.
+- **Design**: follow `design.md`.
 - **Done when**: every refusal message is reachable by manual entry on a simulator, and confirmation appears only after
   the write finishes. The camera itself is left to T16.
 - **Depends on**: T11
 
 ### T14 - Review and close screen (D)
 - **Files**: `apps/mobile/app/delivery/[id]/review.tsx`
-- **What**: differences first, then matches and missing boxes. Explain why closing is unavailable when offline or when
+- **What**: differences first, then missing boxes, then matches. Explain why closing is unavailable when offline or when
   scans are pending. Ask for confirmation when closing with differences.
+- **Design**: follow `design.md`.
 - **Done when**: `D-1001` with every box received closes directly, `D-1002` needs the confirmation, and a 409 or lost
   connection shows a message and allows another try.
 - **Depends on**: T11
@@ -165,6 +177,7 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 - **Files**: `apps/mobile/**`, `docs/device-checklist.md`
 - **What**: a separate agent reviews all four screens with the `impeccable` skill: hierarchy, states, large font,
   contrast, targets, screen reader. Fix real findings and the failures from T15 and T16.
+- **Design**: follow `design.md`.
 - **Done when**: each finding is fixed or has a written reason in the PR, before and after screenshots are attached, and
   the checklist lines affected were run again.
 - **Depends on**: T15, T16
