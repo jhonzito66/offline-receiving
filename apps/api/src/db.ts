@@ -9,5 +9,6 @@ export const databaseUrl =
 export async function setupDatabase(db: pg.Client | pg.Pool) {
   const files = ['schema.sql', 'seed.sql'].map((name) => readFile(new URL(`../db/${name}`, import.meta.url), 'utf8'))
   // PostgreSQL runs several statements sent as one query in one transaction: all of it applies, or none.
-  await db.query((await Promise.all(files)).join('\n'))
+  // The lock is for servers that start together: CREATE TABLE IF NOT EXISTS can fail when two run at once.
+  await db.query(['SELECT pg_advisory_xact_lock(2);', ...(await Promise.all(files))].join('\n'))
 }

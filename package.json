@@ -11,7 +11,7 @@
     "apps/*"
   ],
   "scripts": {
-    "db:reset": "docker compose -p offline-receiving -f compose.yaml down --volumes && docker compose -p offline-receiving -f compose.yaml up -d --wait db && DATABASE_URL= node --env-file-if-exists=.env apps/api/src/setup-db.ts",
+    "db:reset": "docker compose -p offline-receiving -f compose.yaml down --volumes && docker compose -p offline-receiving -f compose.yaml run --rm --build api node src/setup-db.ts && docker compose -p offline-receiving -f compose.yaml up -d --wait",
     "mobile": "npm start --workspace @offline-receiving/mobile --",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint --max-warnings 0 .",
