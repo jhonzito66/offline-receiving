@@ -7,6 +7,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { test } from 'node:test'
 import {
   applyResults,
+  closeLocalDelivery,
   createTables,
   type Database,
   getDeliveries,
@@ -233,6 +234,17 @@ test('a download replaces deliveries, keeps their order and leaves scans alone',
   assert.deepEqual(getDeliveries(db), updated)
   assert.equal(getLastSync(db), LATER)
   assert.deepEqual(getPendingScans(db), [scan(1, 'A')])
+})
+
+test('a confirmed close is kept until the next download, and refuses new scans', () => {
+  const db = openWithDeliveries()
+  closeLocalDelivery(db, 'D-1', { closedAt: LATER, closedWithDifferences: true })
+  assert.deepEqual(getDeliveries(db), [
+    delivery('D-1', ['A', 'B', 'C'], { status: 'closed', closedAt: LATER, closedWithDifferences: true }),
+    delivery('D-2', ['C', 'D']),
+  ])
+  assert.deepEqual(saveScan(db, scan(1, 'A')), { status: 'refused', reason: 'delivery_closed' })
+  assert.equal(saveScan(db, scan(1, 'D', 'D-2')).status, 'saved')
 })
 
 test('a delivery missing from the download stays until its scans are synced', () => {

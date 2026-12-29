@@ -1,4 +1,4 @@
-import type { Delivery } from '@offline-receiving/shared'
+import type { CloseResponse, Delivery } from '@offline-receiving/shared'
 import Constants from 'expo-constants'
 import { randomUUID } from 'expo-crypto'
 import { addNetworkStateListener, getNetworkStateAsync } from 'expo-network'
@@ -9,6 +9,7 @@ import { AccessibilityInfo, AppState } from 'react-native'
 import { type ApiSettings, getApiSettings } from './api.ts'
 import { countScans } from './boxes.ts'
 import {
+  closeLocalDelivery,
   createTables,
   type Database,
   getDeliveries,
@@ -45,6 +46,8 @@ export interface AppData extends LocalData {
   syncNow: (options?: { announce?: boolean }) => Promise<void>
   /** Returns `saved` only after the write, then syncs if there is a network. Throws when the box was not saved. */
   saveBox: (deliveryId: string, barcode: string) => SaveScanResult
+  /** Stores a close that the server confirmed. Never throws: the delivery is closed even if this phone cannot store it. */
+  saveClosed: (deliveryId: string, answer: CloseResponse) => void
 }
 
 const settings = getApiSettings(Constants.expoConfig?.hostUri)
@@ -165,6 +168,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return result
   }
 
+  function saveClosed(deliveryId: string, answer: CloseResponse) {
+    if (!db) return
+    try {
+      closeLocalDelivery(db, deliveryId, answer)
+      setLocal(readLocalData())
+    } catch {
+      // The next sync brings it.
+    }
+  }
+
   const value: AppData = {
     ...(local ?? { deliveries: [], scans: [], lastSync: null }),
     databaseFailed: !local,
@@ -175,6 +188,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     settings,
     syncNow,
     saveBox,
+    saveClosed,
   }
 
   const scans = local?.scans
