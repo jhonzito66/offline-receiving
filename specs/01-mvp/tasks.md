@@ -89,6 +89,8 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 - **What**: both endpoints as in `plan.md`.
 - **Design note**: match `receivedAt` on delivery and barcode, or the box shared by `D-1001` and `D-1003` looks
   received in both.
+- **Contract note**: select `expected_on::text`, because `pg` turns a date into a local midnight that can show the wrong
+  day. Return invoice lines and boxes in a fixed order: the array order is part of the contract.
 - **Done when**: criterion 6 passes, an unknown delivery returns 404, and a test shows that close waits for a scan held
   open by another connection. With T07, this covers criterion 5.
 - **Depends on**: T06
