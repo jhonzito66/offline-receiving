@@ -23,14 +23,14 @@ export function Viewfinder({ onRead, onError }: Props) {
   }
 
   return (
-    <View accessible accessibilityLabel="Camera. Point it at one box label." style={styles.area}>
+    <View accessible accessibilityLabel="Camera. Point it at one box label." style={[styles.area, { backgroundColor: colors.guideEdge }]}>
       <CameraView
         ref={camera}
         style={StyleSheet.absoluteFill}
         barcodeScannerSettings={{ barcodeTypes: ['code128'] }}
         onBarcodeScanned={({ data }) => onRead(data)}
         onMountError={onError}
-        onCameraReady={() => void checkCamera()}
+        onCameraReady={() => void checkCamera().catch(() => {})}
       />
       <View style={[styles.edge, { borderColor: colors.guideEdge }]}>
         <View style={[styles.guide, { borderColor: colors.guide }]} />
@@ -41,6 +41,6 @@ export function Viewfinder({ onRead, onError }: Props) {
 
 const styles = StyleSheet.create({
   area: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  edge: { width: '78%', aspectRatio: 3, borderWidth: 1, borderRadius: 4 },
+  edge: { width: '78%', maxWidth: 360, aspectRatio: 3, borderWidth: 1, borderRadius: 4 },
   guide: { flex: 1, borderWidth: 3, borderRadius: 3 },
 })

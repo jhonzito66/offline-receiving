@@ -6,6 +6,7 @@ import {
   AccessibilityInfo,
   AppState,
   Keyboard,
+  type KeyboardMetrics,
   Linking,
   Platform,
   ScrollView,
@@ -18,20 +19,27 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { getBoxes } from '../../../src/boxes.ts'
 import { BoxProgress } from '../../../src/components/box-strip.tsx'
+import { Button } from '../../../src/components/button.tsx'
 import { CodeInput } from '../../../src/components/code-input.tsx'
 import { DeliveryMissing } from '../../../src/components/delivery-missing.tsx'
 import { Message } from '../../../src/components/message.tsx'
 import { type ScanPanel, ScanResultPanel } from '../../../src/components/scan-result-panel.tsx'
+import { Screen } from '../../../src/components/screen.tsx'
 import { Viewfinder } from '../../../src/components/viewfinder.tsx'
-import { describeScan, isNewRead, type ScanAnswer } from '../../../src/scan.ts'
+import { answerScan, describeScan, findTypedCode, isNewRead, type ScanAnswer, STOP_MS } from '../../../src/scan.ts'
 import { speakScanResult } from '../../../src/text.ts'
 import { useColors, useTextScale } from '../../../src/theme.ts'
 import { useAppData } from '../../../src/use-app-data.ts'
 
-const READY: ScanPanel = {
+const READY_CAMERA: ScanPanel = {
   tone: 'ready',
   title: 'Point the camera at one box label',
   detail: 'Or type the code below.',
+}
+const READY_TYPING: ScanPanel = {
+  tone: 'ready',
+  title: 'Type a box code',
+  detail: 'It is printed on the box label.',
 }
 
 export default function ScanScreen() {
@@ -40,9 +48,9 @@ export default function ScanScreen() {
   const delivery = deliveries.find((item) => item.id === id)
   if (delivery) return <Scan delivery={delivery} />
   return (
-    <ScrollView>
+    <Screen>
       <DeliveryMissing />
-    </ScrollView>
+    </Screen>
   )
 }
 
@@ -52,74 +60,109 @@ function Scan({ delivery }: { delivery: Delivery }) {
   const { height } = useWindowDimensions()
   const { bottom, left, right } = useSafeAreaInsets()
   const { scans, saveBox } = useAppData()
-  const keyboard = useKeyboardHeight()
+  const camera = useCamera()
+  const covered = useKeyboardCover()
   const scroll = useRef<ScrollViewInstance>(null)
+  /** What stays in view when there is no room for both the result and the input. */
+  const showing = useRef<'result' | 'input'>('input')
   const lastReads = useRef(new Map<string, number>())
-  const [last, setLast] = useState<{ answer: ScanAnswer; code: string } | null>(null)
+  const heldUntil = useRef(0)
+  const [last, setLast] = useState<ScanAnswer | null>(null)
 
-  const typing = keyboard > 0
-  // Little room above the keyboard: the result and the input matter more than the progress.
-  const tight = typing && (large || height < 700)
+  const typing = covered > 0
+  const room = height - covered
+  // The result and the input matter more than the progress.
+  const tight = typing && (stacked || room < 460)
   const closed = delivery.status === 'closed'
-  const panel = last ? describeScan(last.answer, last.code, delivery.id, stacked) : READY
+  const asking = !closed && !typing && (camera.state === 'ask' || camera.state === 'off')
 
-  function save(code: string): ScanAnswer {
-    try {
-      return saveBox(delivery.id, code)
-    } catch {
-      return { status: 'failed' }
-    }
-  }
+  const stored =
+    last?.result.status === 'saved'
+      ? scans.findLast((scan) => scan.deliveryId === delivery.id && scan.barcode === last.code)
+      : undefined
+  const ready = typing || (camera.state !== 'on' && camera.state !== 'loading') ? READY_TYPING : READY_CAMERA
+  const panel = last ? describeScan(last, stored, delivery.id, stacked) : ready
+
+  // The answer to a saved scan may change after a sync. A newer scan on the panel stays: the strip shows this one.
+  const rejected = stored?.status === 'rejected' && speakScanResult(panel)
+  useEffect(() => {
+    if (!rejected) return
+    heldUntil.current = performance.now() + STOP_MS
+    AccessibilityInfo.announceForAccessibility(rejected)
+  }, [rejected])
 
   /** Returns true when the box was saved. */
-  function submit(code: string) {
-    const answer = save(code)
-    const saved = answer.status === 'saved'
+  function submit(code: string, typed: boolean) {
+    const answer = answerScan(code, typed, (barcode) => saveBox(delivery.id, barcode))
+    const saved = answer.result.status === 'saved'
+    const shown = describeScan(answer, undefined, delivery.id, stacked)
+    const now = performance.now()
     // A typed code counts as read, so its label in front of the camera does not replace this answer.
-    lastReads.current.set(code, Date.now())
-    setLast({ answer, code })
+    lastReads.current.set(code, now)
+    heldUntil.current = shown.tone === 'stop' ? now + STOP_MS : 0
+    setLast(answer)
     vibrate(saved)
-    AccessibilityInfo.announceForAccessibility(speakScanResult(describeScan(answer, code, delivery.id, stacked)))
+    AccessibilityInfo.announceForAccessibility(speakScanResult(shown))
+    showing.current = 'result'
+    keepInView()
     return saved
   }
 
   function read(data: string) {
     const code = data.trim()
-    if (isNewRead(lastReads.current, code, Date.now(), typing)) submit(code)
+    const now = performance.now()
+    if (isNewRead(lastReads.current, code, now, typing || now < heldUntil.current)) submit(code, false)
   }
 
-  /** The input is last, so the end of the page is what must stay above the keyboard. */
-  function showInput() {
-    if (typing) scroll.current?.scrollToEnd({ animated: false })
+  function keepInView() {
+    if (!typing) return
+    if (tight && showing.current === 'result') scroll.current?.scrollTo({ y: 0, animated: false })
+    else scroll.current?.scrollToEnd({ animated: false })
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.canvas, paddingBottom: keyboard }]}>
+    <View style={[styles.screen, { backgroundColor: colors.canvas, paddingBottom: covered }]}>
       <ScrollView
         ref={scroll}
         keyboardShouldPersistTaps="handled"
-        onLayout={showInput}
-        onContentSizeChange={showInput}
+        keyboardDismissMode="on-drag"
+        onLayout={keepInView}
+        onContentSizeChange={keepInView}
         contentContainerStyle={[styles.content, typing && styles.typing, { paddingLeft: left, paddingRight: right }]}
       >
         {/* Mounted while typing, so the camera does not have to start again. */}
         <View aria-hidden={typing} style={[styles.camera, !large && styles.fill, typing && styles.collapsed]}>
-          <CameraArea closed={closed} onRead={read} />
+          <CameraArea closed={closed} camera={camera} onRead={read} />
         </View>
+        {typing && !tight && room >= 500 && camera.state === 'on' && (
+          <View style={styles.back}>
+            <Button label="Use camera" variant="secondary" height={48} onPress={() => Keyboard.dismiss()} />
+          </View>
+        )}
         {(last || !closed) && <ScanResultPanel {...panel} />}
         <View style={[styles.entry, { paddingBottom: typing ? 16 : Math.max(16, bottom) }, tight && styles.tight]}>
           {!tight && <BoxProgress boxes={getBoxes(delivery, scans)} height={20} />}
-          <CodeInput onSubmit={submit} />
+          {!closed && (
+            <CodeInput
+              variant={asking ? 'secondary' : 'primary'}
+              onSubmit={(code) => submit(findTypedCode(code, delivery.boxes), true)}
+              onEdit={() => {
+                showing.current = 'input'
+                keepInView()
+              }}
+            />
+          )}
         </View>
       </ScrollView>
     </View>
   )
 }
 
-function CameraArea({ closed, onRead }: { closed: boolean; onRead: (code: string) => void }) {
+type Camera = ReturnType<typeof useCamera>
+
+function useCamera() {
   const [permission, requestPermission, readPermission] = useCameraPermissions()
   const [failed, setFailed] = useState(false)
-  const focused = useIsFocused()
 
   // The operator may come back from Settings, or from the app that was using the camera.
   useEffect(() => {
@@ -131,44 +174,61 @@ function CameraArea({ closed, onRead }: { closed: boolean; onRead: (code: string
     return () => listener.remove()
   }, [readPermission])
 
-  if (closed) return <Message title="Delivery closed" text="No more boxes can be added." />
-  if (!permission) return null
-  if (!permission.granted) {
-    return permission.canAskAgain ? (
-      <Message
-        title="Scan with the camera"
-        text="Allow camera access, or type codes below."
-        action={{ label: 'Allow camera', onPress: () => void requestPermission() }}
-      />
-    ) : (
-      <Message
-        title="Camera is off for this app"
-        text="Turn it on in Settings, or type codes below."
-        action={{ label: 'Open Settings', onPress: () => void Linking.openSettings() }}
-      />
-    )
+  function getState() {
+    if (!permission) return 'loading'
+    if (!permission.granted) return permission.canAskAgain ? 'ask' : 'off'
+    return failed ? 'failed' : 'on'
   }
-  if (failed) return <Message title="No camera available" text="Type codes below." />
-  // Unmounted behind another screen, which turns the camera off.
-  return focused && <Viewfinder onRead={onRead} onError={() => setFailed(true)} />
+  return { state: getState(), requestPermission, fail: () => setFailed(true) } as const
 }
 
-/** How much of the bottom of the screen the keyboard covers. 0 when it is closed. */
-function useKeyboardHeight() {
+function CameraArea({ closed, camera, onRead }: { closed: boolean; camera: Camera; onRead: (code: string) => void }) {
+  const focused = useIsFocused()
+  if (closed) return <Message title="Delivery closed" text="No more boxes can be added." />
+  switch (camera.state) {
+    case 'loading':
+      return null
+    case 'ask':
+      return (
+        <Message
+          title="Scan with the camera"
+          text="Allow camera access, or type codes below."
+          action={{ label: 'Allow camera', onPress: () => void camera.requestPermission() }}
+        />
+      )
+    case 'off':
+      return (
+        <Message
+          title="Camera is off for this app"
+          text="Turn it on in Settings, or type codes below."
+          action={{ label: 'Open Settings', onPress: () => void Linking.openSettings() }}
+        />
+      )
+    case 'failed':
+      return <Message title="No camera available" text="Type codes below." />
+    case 'on':
+      // No button opens a screen above this one, but a link to the app can. The camera must not read behind it.
+      return focused && <Viewfinder onRead={onRead} onError={camera.fail} />
+  }
+}
+
+/** How much of the bottom of the window the keyboard covers. 0 when it is closed or a hardware one is used. */
+function useKeyboardCover() {
+  const { height } = useWindowDimensions()
   const { bottom } = useSafeAreaInsets()
-  const [height, setHeight] = useState(0)
+  const [frame, setFrame] = useState<KeyboardMetrics | null>(null)
   useEffect(() => {
     const ios = Platform.OS === 'ios'
     const listeners = [
-      Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (event) =>
-        // Android leaves out the navigation bar below the keyboard.
-        setHeight(event.endCoordinates.height + (ios ? 0 : bottom)),
-      ),
-      Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setHeight(0)),
+      Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (event) => setFrame(event.endCoordinates)),
+      Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setFrame(null)),
     ]
     return () => listeners.forEach((listener) => listener.remove())
-  }, [bottom])
-  return height
+  }, [])
+  if (!frame) return 0
+  // Android leaves out the navigation bar below the keyboard.
+  if (Platform.OS === 'android') return frame.height + bottom
+  return Math.max(0, Math.min(frame.height, height - frame.screenY))
 }
 
 /** One pulse when saved, two when not. The pattern means different things on each platform. */
@@ -185,6 +245,7 @@ const styles = StyleSheet.create({
   camera: { minHeight: 160 },
   fill: { flexGrow: 1 },
   collapsed: { flexGrow: 0, minHeight: 0, height: 0, overflow: 'hidden' },
+  back: { padding: 16 },
   entry: { paddingHorizontal: 16, paddingTop: 16, gap: 16 },
   tight: { paddingTop: 8, paddingBottom: 8 },
 })

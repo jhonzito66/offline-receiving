@@ -12,7 +12,7 @@ interface Props {
   /** For a cell of the strip, which sets its own width and height and has no check. */
   style?: ViewStyle
   size?: number
-  /** Instead of the color of the status, for a mark on a colored background. */
+  /** Instead of the color of the status, for a mark on a colored background. It has no check. */
   color?: string
   /** Milliseconds before a change of status is drawn. */
   delay?: number
@@ -58,7 +58,7 @@ export function BoxMark({ status, style, size = 20, color: fixedColor, delay = 0
     <View aria-hidden style={[styles.mark, { width: size, height: size, borderColor: color }, style]}>
       <Animated.View style={[styles.fill, { backgroundColor: color, transform: [{ scaleY: fill }] }]} />
       {shown === 'rejected' && <View style={[styles.bar, { backgroundColor: color }]} />}
-      {!style && FILL[shown] === 1 && <View style={[styles.check, { borderColor: colors.onStatus }]} />}
+      {!style && !fixedColor && FILL[shown] === 1 && <View style={[styles.check, { borderColor: colors.onStatus }]} />}
     </View>
   )
 }

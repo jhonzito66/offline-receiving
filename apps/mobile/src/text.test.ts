@@ -127,7 +127,7 @@ test('a label has one full stop after each sentence and leaves out empty parts',
     'Offline, 3 pending. Saved on this phone. Last sync 09:02.',
   )
   assert.equal(
-    speakScanResult({ title: 'Saved. Pending', code: 'BOX-000104', detail: 'Rice 10 kg · 10.000 kg' }),
+    speakScanResult({ tone: 'saved', title: 'Saved. Pending', code: 'BOX-000104', detail: 'Rice 10 kg · 10.000 kg' }),
     'Saved. Pending. BOX-000104. Rice 10 kilograms, 10.000 kilograms.',
   )
 })

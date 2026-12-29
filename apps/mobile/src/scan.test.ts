@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { describeScan, isNewRead, type ScanAnswer } from './scan.ts'
+import type { StoredScan } from './db.ts'
+import { answerScan, describeScan, findTypedCode, isNewRead, type ScanAnswer } from './scan.ts'
 
 test('a label in view is answered once, until it has been out of view for 1.5 seconds', () => {
   const reads = new Map<string, number>()
@@ -28,51 +29,87 @@ test('while paused, a new label waits and an answered one stays answered', () =>
   assert.equal(isNewRead(reads, 'B', 3100), true)
 })
 
-test('each answer has its own panel', () => {
-  const box = { barcode: 'A', productCode: 'R', productName: 'Rice 10 kg', weightGrams: 10_000, receivedAt: null }
-  const receivedAt = new Date(2026, 11, 29, 9, 20).toISOString()
-  const setAside = 'Set this box aside and tell your supervisor.'
-  const cases: [ScanAnswer, string, string, string][] = [
-    [{ status: 'saved', box }, 'saved', 'Saved. Pending', 'Rice 10 kg · 10.000 kg'],
+const box = { barcode: 'BOX-1a', productCode: 'R', productName: 'Rice 10 kg', weightGrams: 10_000, receivedAt: null }
+const receivedAt = new Date(2026, 11, 29, 9, 20).toISOString()
+const setAside = 'Set this box aside and tell your supervisor.'
+
+test('a typed code may differ in case, but an exact match comes first', () => {
+  const boxes = [box, { ...box, barcode: 'box-1A' }]
+  assert.equal(findTypedCode('box-1A', boxes), 'box-1A')
+  assert.equal(findTypedCode('BOX-1A', boxes), 'BOX-1a')
+  assert.equal(findTypedCode('BOX-2', boxes), 'BOX-2')
+})
+
+test('a write that fails is never shown as saved', () => {
+  const failed = answerScan('A', false, () => {
+    throw new Error('disk full')
+  })
+  assert.deepEqual(describeScan(failed, undefined, 'D-1', false), {
+    tone: 'stop',
+    mark: 'rejected',
+    title: 'Not saved',
+    code: 'A',
+    detail: 'The phone could not save this box. Move the camera away, then scan it again.',
+    next: 'If this repeats, tell your supervisor.',
+  })
+  assert.match(describeScan({ ...failed, typed: true }, undefined, 'D-1', false).detail ?? '', /Try again\.$/)
+})
+
+test('a saved scan follows its status after a sync', () => {
+  const saved = answerScan('A', false, () => ({ status: 'saved', box }))
+  const stored = { id: '1', deliveryId: 'D-1', barcode: 'A', scannedAt: receivedAt, status: 'pending', rejection: null } as const
+  const product = { tone: 'saved', code: 'A', detail: 'Rice 10 kg · 10.000 kg' }
+  const describe = (scan: StoredScan) => describeScan(saved, scan, 'D-1', false)
+  assert.deepEqual(describe(stored), { ...product, mark: 'pending', title: 'Saved. Pending' })
+  assert.deepEqual(describe({ ...stored, status: 'synced' }), { ...product, mark: 'synced', title: 'Saved. Synced' })
+  const rejection = { id: '1', status: 'rejected', reason: 'already_received', receivedAt, deliveryId: 'D-2' } as const
+  assert.deepEqual(describe({ ...stored, status: 'rejected', rejection }), {
+    tone: 'stop',
+    mark: 'rejected',
+    title: 'Rejected',
+    code: 'A',
+    detail: 'Already received in D-2 on 29\u00a0Dec at\u00a009:20.',
+    next: setAside,
+  })
+})
+
+test('each refusal has its own panel', () => {
+  const stop = { tone: 'stop', mark: 'rejected', code: 'A', next: setAside }
+  const cases: [ScanAnswer['result'], object][] = [
     [
       { status: 'refused', reason: 'already_scanned', deliveryId: 'D-1' },
-      'notice',
-      'Already scanned',
-      'You do not need to scan it again.',
+      { tone: 'notice', title: 'Already scanned', code: 'A', detail: 'You do not need to scan it again.' },
     ],
-    [{ status: 'refused', reason: 'already_scanned', deliveryId: 'D-2' }, 'stop', 'Already scanned for D-2', setAside],
+    [
+      { status: 'refused', reason: 'already_scanned', deliveryId: 'D-2' },
+      { ...stop, title: 'Already scanned for D-2' },
+    ],
     [
       { status: 'refused', reason: 'already_received', deliveryId: 'D-1', receivedAt },
-      'notice',
-      'Already received',
-      'Received on 29 Dec at 09:20.',
+      { tone: 'notice', title: 'Already received', code: 'A', detail: 'Received on 29\u00a0Dec at\u00a009:20.' },
     ],
     [
       { status: 'refused', reason: 'already_received', deliveryId: 'D-2', receivedAt },
-      'stop',
-      'Already received in D-2',
-      setAside,
+      { ...stop, title: 'Already received in D-2' },
     ],
-    [{ status: 'refused', reason: 'not_on_packing_list' }, 'stop', 'Not on this packing list', setAside],
+    [{ status: 'refused', reason: 'not_on_packing_list' }, { ...stop, title: 'Not on this packing list' }],
     [
       { status: 'refused', reason: 'delivery_closed' },
-      'stop',
-      'Delivery closed',
-      `No more boxes can be added. ${setAside}`,
+      { ...stop, title: 'Delivery closed', detail: 'No more boxes can be added.' },
     ],
     [
-      { status: 'failed' },
-      'stop',
-      'Not saved',
-      'The phone could not save this box. Scan it again. If this repeats, tell your supervisor.',
+      { status: 'refused', reason: 'empty_code' },
+      { tone: 'notice', title: 'No code entered', detail: 'Type the code printed on the box label.' },
     ],
   ]
-  for (const [answer, tone, title, detail] of cases) {
-    assert.deepEqual(describeScan(answer, 'A', 'D-1', false), { tone, title, code: 'A', detail })
+  for (const [result, panel] of cases) {
+    assert.deepEqual(describeScan({ code: 'A', typed: false, result }, undefined, 'D-1', false), panel)
   }
-  assert.deepEqual(describeScan({ status: 'refused', reason: 'empty_code' }, '', 'D-1', false), {
-    tone: 'notice',
-    title: 'No code entered',
-    detail: 'Type the code printed on the box label.',
+  const typed = { code: 'A', typed: true, result: { status: 'refused', reason: 'not_on_packing_list' } } as const
+  assert.deepEqual(describeScan(typed, undefined, 'D-1', false), {
+    ...stop,
+    title: 'Not on this packing list',
+    detail: 'Check the code.',
+    next: 'If it is right, set this box aside and tell your supervisor.',
   })
 })

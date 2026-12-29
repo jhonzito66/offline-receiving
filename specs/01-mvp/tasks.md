@@ -139,8 +139,9 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
   Ignore repeated reads of a label that is still in view.
 - **Design**: follow `design.md`.
 - **Note**: when `already_received` names another delivery, use the "Already received in D-1001" copy in `design.md`.
-- **Done when**: every refusal message is reachable by manual entry on a simulator, and confirmation appears only after
-  the write finishes. The camera itself is left to T16.
+- **Done when**: every refusal message except "Delivery closed" is reachable by manual entry on a simulator, closing the
+  delivery from another client removes the input, and confirmation appears only after the write finishes. The camera
+  itself is left to T16.
 - **Depends on**: T11
 
 ### T14 - Review and close screen (D)
@@ -175,7 +176,8 @@ task after T02 changes `package.json` or the lockfile. If one must, it runs alon
 - **Files**: `docs/device-checklist.md`, `docs/demo-labels.svg`
 - **What**: make a printable Code 128 sheet with a one-off command, with no new dependency. Then check what a simulator
   cannot: camera reading from paper and screen, low light, one label giving one scan, permission denied then allowed,
-  vibration, TalkBack or VoiceOver, real airplane mode, leaving Wi-Fi range, one-handed use.
+  vibration, TalkBack or VoiceOver, whether the camera keeps running at zero height while typing and reads at once
+  when the keyboard closes, real airplane mode, leaving Wi-Fi range, one-handed use.
 - **Done when**: every line has a result, or is marked "not verified" with the reason.
 - **Depends on**: T15 and Q7
 

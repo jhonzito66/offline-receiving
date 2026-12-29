@@ -1,14 +1,23 @@
 import { useRef, useState } from 'react'
-import { Platform, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native'
+import { Keyboard, Platform, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native'
 import { textStyles, useColors, useTextScale } from '../theme.ts'
 import { AppText } from './app-text.tsx'
 import { Button } from './button.tsx'
 
+interface Props {
+  /** Gets the trimmed code and returns true when the box was saved, which clears the field. */
+  onSubmit: (code: string) => boolean
+  /** The operator touched the field or changed its text. */
+  onEdit: () => void
+  /** `secondary` while the screen shows another main action. */
+  variant?: 'primary' | 'secondary'
+}
+
 /**
- * Manual entry. `onSubmit` gets the trimmed code and returns true when the box was saved, which clears the field.
- * Otherwise the text stays, selected. Its `ScrollView` needs `keyboardShouldPersistTaps="handled"`.
+ * Manual entry. When the box was not saved the text stays, selected. Return on an empty field closes the keyboard.
+ * Its `ScrollView` needs `keyboardShouldPersistTaps="handled"`.
  */
-export function CodeInput({ onSubmit }: { onSubmit: (code: string) => boolean }) {
+export function CodeInput({ onSubmit, onEdit, variant }: Props) {
   const colors = useColors()
   const { stacked } = useTextScale()
   const input = useRef<TextInputInstance>(null)
@@ -18,6 +27,11 @@ export function CodeInput({ onSubmit }: { onSubmit: (code: string) => boolean })
     input.current?.focus()
     if (onSubmit(text.trim())) setText('')
     else input.current?.setSelection(0, text.length)
+  }
+
+  function edit(value: string) {
+    setText(value)
+    onEdit()
   }
 
   return (
@@ -30,8 +44,9 @@ export function CodeInput({ onSubmit }: { onSubmit: (code: string) => boolean })
           {...{ dynamicTypeRamp: 'body' }}
           accessibilityLabel="Box code"
           value={text}
-          onChangeText={setText}
-          onSubmitEditing={submit}
+          onChangeText={edit}
+          onPressIn={onEdit}
+          onSubmitEditing={() => (text.trim() ? submit() : Keyboard.dismiss())}
           submitBehavior="submit"
           returnKeyType="done"
           placeholder="BOX-000101"
@@ -55,7 +70,7 @@ export function CodeInput({ onSubmit }: { onSubmit: (code: string) => boolean })
             },
           ]}
         />
-        <Button label="Add box" height={64} onPress={submit} />
+        <Button label="Add box" variant={variant} height={64} onPress={submit} />
       </View>
     </View>
   )
