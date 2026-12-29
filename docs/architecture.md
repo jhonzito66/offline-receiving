@@ -104,11 +104,12 @@ the server saves a scan, it exists only on that phone. A rejected scan stays onl
 ## The path of one scan
 
 1. The camera reads a Code 128 label, or the operator types the code. The camera reads the same label many times a
-   second, and [`isNewRead`](../apps/mobile/src/scan.ts#L16) answers it once while it stays in view.
+   second, and [`isNewRead`](../apps/mobile/src/scan.ts#L35) answers it once while it stays in view. A
+   code that is not on the packing list must be the only one read for half a second, because a moving label can be misread.
 2. [`saveScan`](../apps/mobile/src/db.ts#L47) looks for the barcode in the stored packing list. It refuses a box that is
    not listed, was already scanned or received, or belongs to a closed delivery. A refusal leaves no record.
 3. The scan is written to SQLite as `pending`. Only then does the screen say "Saved". If the write fails, it says
-   ["Not saved"](../apps/mobile/src/scan.test.ts#L43).
+   ["Not saved"](../apps/mobile/src/scan.test.ts#L57).
 4. If the phone has a network, [a sync starts](../apps/mobile/src/use-app-data.ts#L161). With a network, a sync also
    starts when the app opens or returns to the foreground, when the network returns, and every 30 seconds while scans
    are pending and the app is open. The "Sync now" button and
@@ -209,8 +210,8 @@ download.
 - **No schema migrations**, on the server or on the phone. The tables are created if they do not exist.
 - **Test limits.** Phone database tests run the same SQL on Node's SQLite, not on `expo-sqlite`. Screens have no
   automated tests.
-- **Not checked on a real phone.** The camera has never read a label on one. The finished screens were checked only in an
-  iOS simulator, not on Android or with a screen reader. See the [device checklist](device-checklist.md).
+- **Not checked on a real phone.** A real camera has never read a label. The screens were checked in an iOS
+  simulator and in an Android emulator with a virtual camera, not with a screen reader. See the [device checklist](device-checklist.md).
 
 ## Decisions
 

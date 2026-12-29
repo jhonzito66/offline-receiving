@@ -10,12 +10,14 @@ questions and approves the direction. This page describes the process and links 
    [tasks](../specs/01-mvp/tasks.md). No code is written until the owner approves them.
 3. **Build.** One agent takes one task, in its own git worktree and branch, and makes the smallest change that completes
    it.
-4. **Review.** A different agent, which did not write the code, reviews the change in its own copy. It tries to
-   reproduce each problem and tests its suggested fix.
+4. **Review.** A different agent, which did not write the code, reviews the change in its own copy. It
+   usually runs the code to reproduce problems. Each PR says what the review did not check. Some documentation changes had
+   no separate review.
 5. **UI review.** Changes to a screen get a separate review of layout, states, wording and accessibility.
 6. **Verify.** The checks are run again before the PR is merged. The PR says what was run and what was not.
-7. **Merge.** The owner allowed the orchestrating agent to merge a PR after review and passing checks. It stops at the
-   end of each phase so the owner can look at the result. Only the owner makes the repository public.
+7. **Merge.** The owner allowed the orchestrating agent to merge a PR after review and passing checks. It stopped after
+   the first phase so the owner could look at the result. The owner then asked it to continue to the end without
+   stopping, with the same reviews. This replaced the rule in the spec. Only the owner makes the repository public.
 
 ## Evidence
 
@@ -34,3 +36,37 @@ A row without a link is not added.
 | T08: list and close deliveries | No box added after a close in 1,149 random rounds. The review found a test that passed without the lock it was meant to prove. Fixed | [PR 11](https://github.com/jhonzito66/offline-receiving/pull/11) |
 | T09: phone database | The review found that a box received in another delivery was confirmed as saved. Fixed | [PR 7](https://github.com/jhonzito66/offline-receiving/pull/7) |
 | T10: sync engine | No scan lost in 400 random rounds. The review found up to 199 requests in one run when the API refused a batch. Fixed | [PR 9](https://github.com/jhonzito66/offline-receiving/pull/9) |
+| T11: deliveries screen | The review found that a sync asked for during a dying request was not tried again. Fixed | [PR 13](https://github.com/jhonzito66/offline-receiving/pull/13) |
+| T12, T14: delivery and closing screens | The review found that a person could accept differences not yet on the screen. Fixed | [PR 14](https://github.com/jhonzito66/offline-receiving/pull/14) |
+| T13: scan screen | The review found that "Saved" for one label could at once replace "Set this box aside" for another. Fixed | [PR 15](https://github.com/jhonzito66/offline-receiving/pull/15) |
+| T15: simulator checklist | Typing fast, as a barcode reader does, lost the last character. Fixed | [PR 16](https://github.com/jhonzito66/offline-receiving/pull/16), [checklist](device-checklist.md) |
+| T15: Android checklist | The camera read a moving label as another code, and the app told the person to set a good box aside. Fixed | [PR 19](https://github.com/jhonzito66/offline-receiving/pull/19) |
+| T17: the four screens together | The app asked to set aside a box that was already counted. Fixed | [PR 17](https://github.com/jhonzito66/offline-receiving/pull/17) |
+| T18: architecture and decisions | The review found claims that were true only in some cases. Fixed | [PR 18](https://github.com/jhonzito66/offline-receiving/pull/18) |
+
+## Three findings that changed the code
+
+- **A box confirmed as saved, but already received elsewhere.** The phone already had the data to know it. The review
+  found this, and the app now refuses the box at once ([PR 7](https://github.com/jhonzito66/offline-receiving/pull/7)).
+- **A test that did not prove its point.** The test with two closes at the same time passed even without the lock it was meant to
+  check. It now makes both closes wait at the lock first ([PR 11](https://github.com/jhonzito66/offline-receiving/pull/11)).
+- **An instruction that was wrong for the person.** If another phone had received a box in the same delivery, the app said "Set
+  this box aside". The spec asked for that text after every rejection. The UI review of the four
+  screens found it. The first fix was incomplete: the code review found that the wrong text still appeared when the delivery had
+  closed before the scan arrived ([PR 17](https://github.com/jhonzito66/offline-receiving/pull/17)).
+
+## What the agents got wrong
+
+- **147 passing tests and two reviews missed a lost character.** Until then, typing had only been simulated by
+  calling the app's functions. With real key events sent very fast, the field showed `BOX-000101` but the app checked
+  `BOX-00010` ([PR 16](https://github.com/jhonzito66/offline-receiving/pull/16)).
+- **Reviews of separate PRs missed problems between screens.** The blank "synced" mark and the wrong instruction passed those
+  reviews. They were found later, when all four screens were checked together ([PR 17](https://github.com/jhonzito66/offline-receiving/pull/17)).
+- **The first fix for a misread label did not work.** Asking for two equal reads looked right and passed its test. In the emulator
+  the wrong code still came back in 2 of 13 passes. A log of 400 reads showed why, and the rule was changed
+  ([PR 19](https://github.com/jhonzito66/offline-receiving/pull/19)).
+
+## What the owner decided
+
+The [open questions](../specs/01-mvp/spec.md#open-questions) list the answers. The owner saw preview images and
+approved the direction of the [design guide](../specs/01-mvp/design.md) before the four real screens were built. Deployment and publishing wait for the owner.
