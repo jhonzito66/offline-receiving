@@ -5,19 +5,43 @@ import { describeRejection, formatDateTime, formatWeight, join, NEXT_STEP, NEXT_
 
 /** How long a label must be out of view before reading it again counts as a new scan. */
 const OUT_OF_VIEW_MS = 1500
+/** Two reads of a code within this time belong together. For a listed code that is enough. */
+const CONFIRM_MS = 1000
+/** How long a code that is not on the packing list must be the only one read before it is refused. */
+const ALONE_MS = 500
 /** How long a `stop` panel stays before another label may replace it. */
 export const STOP_MS = 1500
 
+export interface Reads {
+  /** When each code was last read. */
+  seen: Map<string, number>
+  /** When each answered code was last in view. */
+  answered: Map<string, number>
+  /** The latest code, and since when it is the only one read. */
+  alone: { code: string; since: number }
+}
+
+export function noReads(): Reads {
+  return { seen: new Map(), answered: new Map(), alone: { code: '', since: 0 } }
+}
+
 /**
- * True when a camera read needs an answer. `lastReads` is changed here: the camera reads a label many times a second,
- * also before React has rendered the first answer. It holds every code, so two labels in view do not take turns.
+ * True when a camera read needs an answer. `reads` is changed here: the camera reads a label many times a second, also
+ * before React has rendered the first answer. It holds every code, so two labels in view do not take turns.
+ * A moving label can be read as another code with the same check digit, several times in a row and mixed with the right
+ * one. Such a code is almost never `listed`, so a code that is not listed must be the only one read for a moment.
  * While `paused`, a new label is left for later and one already answered stays answered.
  */
-export function isNewRead(lastReads: Map<string, number>, code: string, now: number, paused = false): boolean {
-  const last = lastReads.get(code)
-  const repeated = last !== undefined && now - last < OUT_OF_VIEW_MS
-  if (repeated || !paused) lastReads.set(code, now)
-  return !repeated && !paused
+export function isNewRead(reads: Reads, code: string, now: number, listed: boolean, paused = false): boolean {
+  const seen = reads.seen.get(code)
+  const again = seen !== undefined && now - seen <= CONFIRM_MS
+  reads.seen.set(code, now)
+  if (reads.alone.code !== code || !again) reads.alone = { code, since: now }
+  const answered = reads.answered.get(code)
+  const repeated = answered !== undefined && now - answered < OUT_OF_VIEW_MS
+  const accepted = !paused && again && (listed || now - reads.alone.since >= ALONE_MS)
+  if (repeated || accepted) reads.answered.set(code, now)
+  return !repeated && accepted
 }
 
 /** People type "box-000101". The camera reads exactly what is printed, so it does not need this. */

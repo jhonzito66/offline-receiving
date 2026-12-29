@@ -1,32 +1,46 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { StoredScan } from './db.ts'
-import { answerScan, describeScan, findTypedCode, isNewRead, type ScanAnswer } from './scan.ts'
+import { answerScan, describeScan, findTypedCode, isNewRead, noReads, type ScanAnswer } from './scan.ts'
 
-test('a label in view is answered once, until it has been out of view for 1.5 seconds', () => {
-  const reads = new Map<string, number>()
-  assert.equal(isNewRead(reads, 'A', 0), true)
-  for (let now = 100; now <= 5000; now += 100) assert.equal(isNewRead(reads, 'A', now), false)
-  assert.equal(isNewRead(reads, 'A', 6499), false)
-  assert.equal(isNewRead(reads, 'A', 7999), true)
+test('a label is answered once, until it has been out of view for 1.5 seconds', () => {
+  const reads = noReads()
+  const answers = [0, 500, 1700, 2200, 3699, 5198, 5200, 6700, 6800].filter((now) => isNewRead(reads, 'A', now, true))
+  assert.deepEqual(answers, [500, 6800])
 })
 
-test('a different label is answered at once, and two labels in view do not take turns', () => {
-  const reads = new Map<string, number>()
-  assert.equal(isNewRead(reads, 'A', 0), true)
-  assert.equal(isNewRead(reads, 'B', 10), true)
-  assert.equal(isNewRead(reads, 'A', 20), false)
-  assert.equal(isNewRead(reads, 'B', 30), false)
+test('a wrong read of a moving label is not answered', () => {
+  // The order that the camera of an Android emulator gave for one label in 2.4 seconds. T is the wrong code.
+  const order = 'TTTTXXXXXTXTXXXXXXTTTTTTXXXXTXXXXXXXTTTXXXTXXXTXXXXXXXXXXXXXXX'
+  const reads = noReads()
+  const answers = [...order].filter((code, index) => isNewRead(reads, code, index * 40, code === 'X'))
+  assert.deepEqual(answers, ['X'])
+})
+
+test('a label that is not on the list is refused when it is the only one for half a second', () => {
+  const reads = noReads()
+  const answers = [0, 100, 200, 300, 400, 499, 500, 600].filter((now) => isNewRead(reads, 'B', now, false))
+  assert.deepEqual(answers, [500])
+  // The camera library repeats a label that does not move at all only every 500 ms.
+  const still = noReads()
+  assert.deepEqual([0, 510, 1020].filter((now) => isNewRead(still, 'B', now, false)), [510])
+})
+
+test('two labels in view do not take turns', () => {
+  const reads = noReads()
+  const answers = [0, 10, 20, 30, 40, 50].filter((now) => isNewRead(reads, now % 20 ? 'B' : 'A', now, true))
+  assert.deepEqual(answers, [20, 30])
 })
 
 test('while paused, a new label waits and an answered one stays answered', () => {
-  const reads = new Map([['A', 0]])
+  const reads = noReads()
+  reads.answered.set('A', 0)
   for (let now = 100; now <= 3000; now += 100) {
-    assert.equal(isNewRead(reads, 'A', now, true), false)
-    assert.equal(isNewRead(reads, 'B', now, true), false)
+    assert.equal(isNewRead(reads, 'A', now, true, true), false)
+    assert.equal(isNewRead(reads, 'B', now, true, true), false)
   }
-  assert.equal(isNewRead(reads, 'A', 3100), false)
-  assert.equal(isNewRead(reads, 'B', 3100), true)
+  assert.equal(isNewRead(reads, 'A', 3100, true), false)
+  assert.equal(isNewRead(reads, 'B', 3100, true), true)
 })
 
 const box = { barcode: 'BOX-1a', productCode: 'R', productName: 'Rice 10 kg', weightGrams: 10_000, receivedAt: null }

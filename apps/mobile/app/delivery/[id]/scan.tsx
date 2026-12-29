@@ -26,7 +26,7 @@ import { Message } from '../../../src/components/message.tsx'
 import { type ScanPanel, ScanResultPanel } from '../../../src/components/scan-result-panel.tsx'
 import { Screen } from '../../../src/components/screen.tsx'
 import { Viewfinder } from '../../../src/components/viewfinder.tsx'
-import { answerScan, describeScan, findTypedCode, isNewRead, type ScanAnswer, STOP_MS } from '../../../src/scan.ts'
+import { answerScan, describeScan, findTypedCode, isNewRead, noReads, type ScanAnswer, STOP_MS } from '../../../src/scan.ts'
 import { speakScanResult } from '../../../src/text.ts'
 import { useColors, useTextScale } from '../../../src/theme.ts'
 import { useAppData } from '../../../src/use-app-data.ts'
@@ -65,7 +65,7 @@ function Scan({ delivery }: { delivery: Delivery }) {
   const scroll = useRef<ScrollViewInstance>(null)
   /** What stays in view when there is no room for both the result and the input. */
   const showing = useRef<'result' | 'input'>('input')
-  const lastReads = useRef(new Map<string, number>())
+  const reads = useRef(noReads())
   const heldUntil = useRef(0)
   const [last, setLast] = useState<ScanAnswer | null>(null)
 
@@ -100,7 +100,7 @@ function Scan({ delivery }: { delivery: Delivery }) {
     const shown = describeScan(answer, undefined, delivery.id, stacked)
     const now = performance.now()
     // A typed code counts as read, so its label in front of the camera does not replace this answer.
-    lastReads.current.set(code, now)
+    reads.current.answered.set(code, now)
     heldUntil.current = shown.tone === 'stop' ? now + STOP_MS : 0
     setLast(answer)
     vibrate(saved)
@@ -113,7 +113,8 @@ function Scan({ delivery }: { delivery: Delivery }) {
   function read(data: string) {
     const code = data.trim()
     const now = performance.now()
-    if (isNewRead(lastReads.current, code, now, typing || now < heldUntil.current)) submit(code, false)
+    const listed = boxes.some((box) => box.barcode === code)
+    if (isNewRead(reads.current, code, now, listed, typing || now < heldUntil.current)) submit(code, false)
   }
 
   function keepInView() {
