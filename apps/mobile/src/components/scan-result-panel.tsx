@@ -36,7 +36,7 @@ export function ScanResultPanel(panel: ScanPanel) {
       style={[styles.panel, { backgroundColor: background }]}
     >
       <View style={styles.row}>
-        {mark && <BoxMark status={mark} size={44} color={colors.onPanel} />}
+        {mark && <BoxMark status={mark} size={44} panel={background} />}
         <View style={styles.text}>
           <AppText variant="heading" color={color}>
             {title}

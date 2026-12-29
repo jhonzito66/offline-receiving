@@ -40,6 +40,7 @@ test('screen readers get whole words', () => {
   assert.equal(spoken('Rice 10 kg, 10.000 kg, 29 Dec at 09:02'), 'Rice 10 kilograms, 10.000 kilograms, 29 December at 09:02')
   assert.equal(spoken(formatDateTime(TODAY)), '29 December at 09:02')
   assert.equal(spoken('Can 5 Red'), 'Can 5 Red')
+  assert.equal(spoken('Rice 10 kg\n10.000 kg'), 'Rice 10 kilograms, 10.000 kilograms')
 })
 
 test('the summary leaves out counts that are zero', () => {

@@ -33,6 +33,8 @@ export interface CloseState {
   differing: number
   /** Boxes the server has not received, with the pending ones. */
   missing: number
+  /** Those of the missing boxes that the server refused. */
+  rejected: number
   /** Scans of this delivery. */
   pending: number
   connected: boolean
@@ -53,10 +55,11 @@ export interface CloseDescription {
 }
 
 export function describeClose(state: CloseState): CloseDescription {
-  const { differing, missing, pending, connected, hasServer, problem, foundOpen } = state
+  const { differing, missing, rejected, pending, connected, hasServer, problem, foundOpen } = state
   const products = differing ? [`${count('product differs', 'products differ', differing)}.`] : []
   const boxes = count('box', 'boxes', missing)
-  const facts = missing ? [...products, `${boxes} not received.`] : products
+  const refused = rejected ? ` (${rejected} rejected)` : ''
+  const facts = missing ? [...products, `${boxes} not received${refused}.`] : products
 
   let obstacle = ''
   if (!hasServer) obstacle = problemText.no_server_address
@@ -68,7 +71,7 @@ export function describeClose(state: CloseState): CloseDescription {
 
   // After a 409 the server decides, whatever this phone finds.
   const differs = facts.length > 0 || problem === 'differences_not_accepted'
-  const asked = missing ? [...products, `${boxes} ${missing === 1 ? 'was' : 'were'} not received.`] : products
+  const asked = missing ? [...products, `${boxes} ${missing === 1 ? 'was' : 'were'} not received${refused}.`] : products
   const question = asked.join(' ') || problemText.differences_not_accepted
 
   return {

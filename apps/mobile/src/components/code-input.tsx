@@ -62,7 +62,7 @@ export function CodeInput({ onSubmit, onEdit, variant }: Props) {
           onSubmitEditing={() => (latest.current.trim() ? submit() : Keyboard.dismiss())}
           submitBehavior="submit"
           returnKeyType="done"
-          placeholder="BOX-000101"
+          placeholder="BOX-000000"
           placeholderTextColor={colors.inkMuted}
           // Android paints this as a solid color behind the text. iOS makes it transparent.
           selectionColor={Platform.OS === 'android' ? colors.rule : colors.ink}

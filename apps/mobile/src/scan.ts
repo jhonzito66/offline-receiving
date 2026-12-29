@@ -1,7 +1,7 @@
 import type { PackingListBox } from '@offline-receiving/shared'
 import type { ScanPanel } from './components/scan-result-panel.tsx'
 import type { SaveScanResult, StoredScan } from './db.ts'
-import { describeRejection, formatDateTime, formatWeight, join, NEXT_STEP } from './text.ts'
+import { describeRejection, formatDateTime, formatWeight, join, NEXT_STEP, NEXT_STEP_COUNTED } from './text.ts'
 
 /** How long a label must be out of view before reading it again counts as a new scan. */
 const OUT_OF_VIEW_MS = 1500
@@ -51,13 +51,15 @@ export function describeScan(
 ): ScanPanel {
   if (result.status === 'saved') {
     if (stored?.rejection) {
+      const { rejection } = stored
+      const counted = rejection.reason === 'already_received' && rejection.deliveryId === deliveryId
       return {
         tone: 'stop',
         mark: 'rejected',
         title: 'Rejected',
         code,
-        detail: describeRejection(stored.rejection),
-        next: NEXT_STEP,
+        detail: describeRejection(rejection),
+        next: counted ? NEXT_STEP_COUNTED : NEXT_STEP,
       }
     }
     const synced = stored?.status === 'synced'
