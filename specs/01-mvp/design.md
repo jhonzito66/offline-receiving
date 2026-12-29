@@ -117,7 +117,7 @@ React Native's own `Animated`. Motion shows a state change and nothing else.
 
 | What | Timing | Reduced motion |
 |---|---|---|
-| Button press | Immediate change to `inkMuted`, or `canvas` for secondary | Same |
+| Button press | Immediate change to `inkMuted`, or `canvas` for secondary. `rule` for a row | Same |
 | Scan result panel | Appears at once. Confirmation never waits for animation | Same |
 | Cell fill, on a state change only | 240 ms, ease-out cubic, `scaleY` from the bottom | Changes at once |
 | Several cells settling | 60 ms apart, left to right, all started within 600 ms | All at once |
@@ -168,18 +168,23 @@ Deliveries.
 
 - Cell precedence: received by the server, then pending, then rejected, then not received. The strip shows what is in
   stock; the "Needs attention" list shows what to act on.
-- **More than 30 boxes**: one segment per state with width proportional to its count, minimum 12 dp, same shapes, in the
+- **More than 20 boxes**: one segment per state with width proportional to its count, minimum 12 dp, same shapes, in the
   order received, pending, rejected, not received.
 - The strip is one image to a screen reader and is hidden, because the summary text beside it carries the same facts.
 - **Summary text**: "2 of 6 received", then only the counts that are not zero: "3 pending · 1 rejected · 1 not
   received". Deliveries and Scan leave out "not received", because the empty cells and the total already say it. A pending
-  scan is never counted as received.
+  scan is never counted as received. On Deliveries and Scan, the pending and rejected counts are 600 in their status
+  color.
 
 ### Sync bar
 
-Directly under the header on Deliveries, Delivery and Review. Minimum height 81 with its 1 dp rule, which fits one `strong` line
-and two `small` lines, so the page does not jump when the state changes. Text on the left, centered vertically; "Sync
-now" (48 dp) on the right. "Last sync" always starts its own line. The bar stays in place while the list scrolls.
+Directly under the header on Deliveries, Delivery and Review. Minimum height 105, which fits a failure with
+pending scans, so the page does not jump when the state changes. Text on the left, centered vertically; "Sync now"
+(48 dp) on the right, left out when the build has no server address. "Last sync" always starts its own line. The bar
+stays in place while the list scrolls. Counts use a non-breaking space, so a number never ends a line without its word.
+
+The bar is never a live region. When a sync the user started ends, the app announces the final bar text once. On
+Delivery, the settled scans come first, in the same announcement.
 
 Use the first row that applies. Text in brackets appears only when the count is not zero.
 
@@ -248,8 +253,9 @@ The one interrupting dialog is the native `Alert`, used only to confirm closing 
 
 ### Scan result panel
 
-Full width, minimum height 112, solid panel color, 16 dp padding. Title (`heading`), code (`code`), detail (`body`). It
-stays until the next result. Its space is reserved from the start, so nothing below it moves.
+Full width, minimum height 124, solid panel color, 16 dp padding. Title (`heading`), code (`code`), detail (`body`). It
+stays until the next result. Its space is reserved from the start, so nothing below it moves. Beside the title, a 28 dp
+`BoxMark` in `onPanel` tells the tones apart without color: half filled for saved, barred for stop, none for the others.
 
 | Tone | When |
 |---|---|
@@ -274,10 +280,12 @@ stays until the next result. Its space is reserved from the start, so nothing be
 ## Screens
 
 Native stack header on every screen: title, system back button, back gesture. Respect safe areas on all edges.
+Platform exception: iOS 26 draws the back button as round glass. It stays, because operators know it from other apps.
 
 ### 1. Deliveries
 
-Order: what the phone knows (sync bar), then work to do. Open deliveries first by expected date, then closed ones.
+Order: what the phone knows (sync bar), then work to do. Open deliveries first by expected date, then closed ones
+under the heading "Closed".
 
 ```
 +--------------------------------------+
@@ -309,7 +317,7 @@ Supplier names and box counts here are placeholders; the seed decides them. The 
 | First download failed | **Deliveries not downloaded** / cause from the sync table / [Try again] |
 | Server has none | **No deliveries** / `There is nothing to receive right now. New deliveries appear after a sync.` |
 | Local database failed | **Cannot read saved deliveries** / `Close the app and open it again. Do not uninstall it, or unsent scans will be lost.` |
-| Release build without an API address | **No server address** / `This build was made without EXPO_PUBLIC_API_URL.` |
+| Release build without an API address | **No server address** / `This build was made without EXPO_PUBLIC_API_URL. Tell your supervisor.` No "Sync now" button |
 | Filled, offline, failed, closed | List stays visible. The bar and the row say the rest |
 
 **Screen reader**: title, sync bar text, Sync now, rows. Each row is one button: "Northpine Foods, D-1003, open,
@@ -474,7 +482,7 @@ From a font scale of **1.3** (`useWindowDimensions().fontScale`):
 - Sync bar, rows, weights and footers stack in one column. "Sync now" and "Add box" become full width.
 - The status label moves under the product line, and ` · ` separators become line breaks.
 
-From **1.6**: footers leave the bottom edge and scroll with the content, and the camera area is 160 dp. Scan is always
+From **1.6**: the sync bar and footers scroll with the content, and the camera area is 160 dp. Scan is always
 inside a scroll view, which also covers landscape. Cells and marks do not scale; the words beside them do.
 
 ### One-handed reach
@@ -536,6 +544,7 @@ The box strip, the half-fill mark, the ink bar for offline and the weighted code
 | 6 | One rejection rule covers a box scanned on this phone for any delivery, but the copy differs | `db.ts` (T09) returns the other delivery's ID with the refusal |
 | 7 | Hiding "Scan boxes" on a closed delivery makes the "Delivery closed" refusal rare | T13 tests it by closing the delivery from another client while Scan is open |
 | 8 | A flashlight button and a scan sound would help in dim, noisy places. The spec has neither | Not added. The owner may decide after T16 |
+| 9 | In dark mode the offline bar is a large, almost white area, which may be too bright in a dim aisle | Judge it on a phone in T16 |
 
 **Data the screens need** from T03, T08, T09 and T10: product name, expected date, closing time and "closed with
 differences" flag, rejection detail (time and delivery), last sync time, and a sync error *category*, not just text.

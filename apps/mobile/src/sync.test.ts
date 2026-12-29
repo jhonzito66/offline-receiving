@@ -221,6 +221,30 @@ test('two calls share one sync, and the next call starts another', async () => {
   assert.deepEqual(requests, ['sync 1', 'deliveries', 'deliveries'])
 })
 
+test('a call that joins a sync about to fail gets a new attempt', async () => {
+  const db = openWithScans(1)
+  const lost = Promise.withResolvers<Response>()
+  let attempts = 0
+  const requests = serve({ onSync: (scans) => (++attempts === 1 ? lost.promise : acceptAll(scans)) })
+  // The request died while the app was in the background, and returning to the foreground asks for a sync.
+  const first = sync(db, settings)
+  const second = sync(db, settings)
+  lost.reject(new TypeError('Network request failed'))
+  assert.deepEqual(await Promise.all([first, second]), [null, null])
+  assert.deepEqual(requests, ['sync 1', 'sync 1', 'deliveries'])
+  assert.deepEqual(statuses(db), ['synced'])
+})
+
+test('a server that stays down gets no more requests than calls', async () => {
+  const db = openWithScans(1)
+  const requests = serve({ onSync: () => failure(500) })
+  const calls = [sync(db, settings), sync(db, settings), sync(db, settings)]
+  assert.deepEqual(await Promise.all(calls), ['server_error', 'server_error', 'server_error'])
+  assert.deepEqual(requests, ['sync 1', 'sync 1'])
+  assert.equal(await sync(db, settings), 'server_error')
+  assert.equal(requests.length, 3)
+})
+
 test('a sync requested during a download downloads again', async () => {
   const db = openWithScans(0)
   let current = delivery
