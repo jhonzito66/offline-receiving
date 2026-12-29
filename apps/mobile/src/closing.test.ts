@@ -22,6 +22,7 @@ test('closing says why it is unavailable, what failed, and when it needs a confi
   const unconfirmed = 'Not confirmed. The delivery may already be closed. It is safe to try again.'
   const cases: [Partial<CloseState>, string, boolean, string | null][] = [
     [{}, 'Everything matches. All boxes received.', false, null],
+    [{ problem: 'invalid_response' }, unconfirmed, false, null],
     [
       { differing: 3, missing: 1 },
       '3 products differ. 1 box not received.',

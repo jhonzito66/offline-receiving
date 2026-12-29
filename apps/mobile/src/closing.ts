@@ -12,6 +12,7 @@ export function describeCloseProblem(problem: ApiErrorKind) {
   switch (problem) {
     case 'timeout':
     case 'unreachable':
+    case 'invalid_response':
       return 'Not confirmed. The delivery may already be closed. It is safe to try again.'
     case 'differences_not_accepted':
       return `Not closed. ${problemText[problem]} Check the list and try again.`

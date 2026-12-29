@@ -461,7 +461,7 @@ Headings use correct singular and plural.
 | Offline, nothing pending | `Connect to close this delivery. The comparison works offline.` | Unavailable |
 | Closing | Unchanged | `Closing`, busy |
 | 409 from the server | `Not closed. The server found differences this phone did not show. Check the list and try again.` Refresh, then use the "differences" row whatever the local result | `Close with differences` |
-| Connection lost during close | `Not confirmed. The delivery may already be closed. It is safe to try again.` | Same as before |
+| Connection lost during close, or an unreadable answer | `Not confirmed. The delivery may already be closed. It is safe to try again.` | Same as before |
 | Other error | `Not closed.` and the cause from the sync table | Same as before |
 | Closed | `Closed on 29 Dec at 10:05.` and, if true, `Closed with differences.` | None |
 
