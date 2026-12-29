@@ -18,6 +18,8 @@ closed:
 - Same ID, delivery and barcode: `accepted` again, with no new row.
 - Same ID with another delivery or barcode: `invalid_scan`. The first scan stays.
 
+The delivery is read before the ID. So the same ID with an unknown delivery gets `not_on_packing_list`.
+
 Tests on a real PostgreSQL:
 
 - [The same batch sent twice](../../apps/api/test/sync.test.ts#L149) gives the same results and the same rows.
@@ -29,7 +31,7 @@ On the phone, a test checks that [a retry sends the same IDs](../../apps/mobile/
 
 ## Consequences
 
-- There is no separate table of handled requests, and nothing that expires. A retry works after a minute or a month.
+- There is no separate table of handled requests. Nothing expires.
 - The API must trust IDs made by the phone, so it has to compare the content too.
 - `scannedAt` is not compared. If it differs, the first time is kept and the answer is still `accepted`.
 - Only accepted scans are remembered. A rejected scan that is sent again is checked again from the start, and could get a

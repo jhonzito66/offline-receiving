@@ -20,16 +20,19 @@ Tests, which run the phone's SQL on Node's SQLite:
 - [Results settle only the scans they name](../../apps/mobile/src/db.test.ts#L194), and
   [all of them are applied or none](../../apps/mobile/src/db.test.ts#L213).
 - [A download leaves scans alone](../../apps/mobile/src/db.test.ts#L225).
-- [Every kind of failed request](../../apps/mobile/src/sync.test.ts#L128) leaves the scan pending.
+- [A failed request or an unusable answer](../../apps/mobile/src/sync.test.ts#L128) and
+  [a timeout](../../apps/mobile/src/sync.test.ts#L161) leave the scan pending.
 
 ## Consequences
 
-- The screen and the queue read the same row, so they cannot disagree.
+- There is no second record that could disagree with the scan. The screens show a copy in memory, read from this table.
 - The table only grows. Old synced scans stay on the phone and are read each time the screens refresh. This is fine for a
   demo, but a real app would need a cleanup rule.
-- The oldest scans go first. If the server refuses a whole batch, the newer scans wait behind it. To prevent this,
-  the phone [does not save a scan that the API would refuse to read](../../apps/mobile/src/db.test.ts#L140).
-- Pending scans exist only on that phone until they sync. Losing the phone loses them.
+- The oldest scans go first. If a batch fails, the newer scans wait behind it. The phone prevents one cause: it
+  [does not save a malformed scan](../../apps/mobile/src/db.test.ts#L140). A scan that makes the API answer 500 every time
+  would still block its batch and everything behind it.
+- Until the server saves a scan, it exists only on that phone. A rejected scan stays only there. Losing the phone loses
+  them.
 - If the server's database is reset, the phone still remembers its synced scans and refuses those boxes. Its app data
   must be cleared too.
 

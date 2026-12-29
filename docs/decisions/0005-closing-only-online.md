@@ -8,8 +8,9 @@ queue a close, two people could make decisions that conflict, and the app would 
 
 ## Decision
 
-Closing is one request, and it is never queued. The phone [blocks it](../../apps/mobile/src/closing.ts#L55) when it is
-offline or has pending scans for that delivery. Comparing the invoice and packing list still works offline.
+Closing is one request, and it is never queued. The phone [blocks it](../../apps/mobile/src/closing.ts#L57) when it is
+offline or has pending scans for that delivery. Comparing the invoice and packing list still works offline, with the data
+from the last download.
 
 The API makes the decision:
 
@@ -22,7 +23,7 @@ Tests:
 - [Close waits for a scan in progress and counts its box](../../apps/api/test/deliveries.test.ts#L179).
 - [A scan waits for a close, and is then rejected](../../apps/api/test/sync.test.ts#L280).
 - [Differences are refused until accepted, and closing again changes nothing](../../apps/api/test/deliveries.test.ts#L138).
-- [The phone says why closing is unavailable](../../apps/mobile/src/closing.test.ts#L30).
+- [The phone says why closing is unavailable](../../apps/mobile/src/closing.test.ts#L31).
 
 ## Consequences
 

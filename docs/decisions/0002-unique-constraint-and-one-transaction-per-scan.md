@@ -9,8 +9,9 @@ then inserts, both requests can see "no" and both can insert. Also, one bad scan
 
 **The database decides who wins.** `barcode` is [`UNIQUE` in `received_boxes`](../../apps/api/db/schema.sql#L36), across
 all deliveries. The API runs [`INSERT ... ON CONFLICT DO NOTHING`](../../apps/api/src/routes/sync.ts#L77). When two
-inserts compete, PostgreSQL makes the second one wait for the first. If no row was inserted, the API looks up the scan ID
-and then the barcode, to answer `accepted` or `already_received`.
+inserts compete, PostgreSQL makes the second one wait for the first. If no row was inserted, the API looks up the scan ID.
+If it finds it, the answer is `accepted`, or [`invalid_scan`](../../apps/api/test/sync.test.ts#L255) when the ID was used
+for another box. If not, it looks up the barcode and answers `already_received`.
 
 **Each scan has [its own transaction](../../apps/api/src/routes/sync.ts#L37)**, not each batch.
 
@@ -30,7 +31,7 @@ lucky timing:
 - A batch of 100 scans needs up to 100 transactions, one after another. This is slower than one large insert, so a batch
   is limited to 100 scans.
 - A failed request may have saved part of its batch. This is safe only because of [0001](0001-idempotency-by-scan-id.md).
-- `ON CONFLICT DO NOTHING` does not say which constraint was hit. The code needs extra queries to find out.
+- `ON CONFLICT DO NOTHING` does not say which constraint stopped the insert. The code needs extra queries to find out.
 - A barcode can never be used again, not even by another supplier or in another year.
 
 **When to choose otherwise:** if barcodes are unique only for each supplier, the constraint must include the supplier.

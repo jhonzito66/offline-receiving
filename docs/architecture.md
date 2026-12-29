@@ -97,8 +97,9 @@ erDiagram
   }
 ```
 
-`deliveries` is a copy of the server's data, downloaded again at the end of each sync. `scans` is original data. Until a scan is synced,
-it exists only on that phone.
+`deliveries` is a copy of the server's data, replaced only when a sync succeeds. A delivery that is missing from the
+download [stays while it has pending or rejected scans](../apps/mobile/src/db.test.ts#L250). `scans` is original data. Until
+the server saves a scan, it exists only on that phone. A rejected scan stays only there.
 
 ## The path of one scan
 
@@ -108,17 +109,18 @@ it exists only on that phone.
    not listed, was already scanned or received, or belongs to a closed delivery. A refusal leaves no record.
 3. The scan is written to SQLite as `pending`. Only then does the screen say "Saved". If the write fails, it says
    ["Not saved"](../apps/mobile/src/scan.test.ts#L43).
-4. If the phone has a network, [a sync starts](../apps/mobile/src/use-app-data.ts#L161). A sync also starts when the
-   app opens or returns to the foreground, when the network returns, every 30 seconds while scans are pending and the
-   app is open, and from the "Sync now" button.
+4. If the phone has a network, [a sync starts](../apps/mobile/src/use-app-data.ts#L161). With a network, a sync also
+   starts when the app opens or returns to the foreground, when the network returns, and every 30 seconds while scans
+   are pending and the app is open. The "Sync now" button and
+   [every attempt to close a delivery](../apps/mobile/app/delivery/%5Bid%5D/review.tsx#L94) start one too.
 5. [`sync`](../apps/mobile/src/sync.ts#L15) sends pending scans, oldest first, up to 100 in each request.
 6. The API handles [each scan in its own transaction](../apps/api/src/routes/sync.ts#L53) and returns one result for
    each: `accepted`, or `rejected` with a reason.
-7. The phone [applies the results by scan ID](../apps/mobile/src/db.ts#L108), all of them or none. Then it downloads the
-   deliveries again.
+7. The phone [applies the results by scan ID](../apps/mobile/src/db.ts#L108), all of them or none. When no scan is
+   pending, it downloads the deliveries again.
 
-Only a result for that scan ID moves a scan out of `pending`. A timeout, an error or an answer without that ID
-[leaves it pending](../apps/mobile/src/sync.test.ts#L128).
+Only a result for that scan ID moves a scan out of `pending`. [A timeout](../apps/mobile/src/sync.test.ts#L161), or
+[an error or an answer without that ID](../apps/mobile/src/sync.test.ts#L128), leaves it pending.
 
 ## Sync, step by step
 
@@ -163,7 +165,7 @@ sequenceDiagram
   Note over B: scan 4 stays visible with its reason
 ```
 
-In (c) either phone can win. The loser's answer says when and in which delivery the box was received.
+In (c) either phone can win. The rejected phone is told when and in which delivery the box was received.
 
 | Case | API test | Phone test |
 |---|---|---|
@@ -173,7 +175,7 @@ In (c) either phone can win. The loser's answer says when and in which delivery 
 
 ## Closing and late scans
 
-Closing needs a connection. The phone also blocks it while [it has pending scans](../apps/mobile/src/closing.ts#L55) for
+Closing needs a connection. The phone also blocks it while [it has pending scans](../apps/mobile/src/closing.ts#L57) for
 that delivery. It cannot know about pending scans on other phones, and neither can the API.
 
 A close and a scan [lock the same delivery row](../apps/api/src/routes/deliveries.ts#L49), so one waits for the other:
@@ -185,7 +187,10 @@ A close and a scan [lock the same delivery row](../apps/api/src/routes/deliverie
   [still accepted](../apps/api/test/sync.test.ts#L159), because the API looks up the scan ID before it checks the status.
 
 The API checks the status before it looks for the box. So a late scan gets `delivery_closed` even when another phone had
-already received that box.
+already received that box. When the phone knows that this delivery already counts the box, it says "It is already counted
+in this delivery." instead of "Set this box aside",
+[whatever the reason](../apps/mobile/src/components/box-row.tsx#L16). For `delivery_closed`, it knows this from the last
+download.
 
 ## What is not handled
 
@@ -194,12 +199,18 @@ already received that box.
   handle them outside the app.
 - **The app makes no backup of pending scans.** If the phone is lost before a sync, they are lost too.
 - **No sync while the app is closed.**
+- **The comparison on the phone can be out of date.** Offline, it uses the last download. The API compares again when
+  closing.
+- **Long waits fail.** A wait for a lock [ends after 5 seconds](../apps/api/src/server.ts#L17). The request then fails.
+  Scans without an answer stay pending, and a failed close can be tried again.
 - **No undo and no reopening.** A wrong scan or close cannot be corrected in the app.
 - **No check of the real box.** The weight comes from the packing list.
 - **No paging.** Each sync downloads every delivery, including closed ones. This suits a small demo only.
 - **No schema migrations**, on the server or on the phone. The tables are created if they do not exist.
 - **Test limits.** Phone database tests run the same SQL on Node's SQLite, not on `expo-sqlite`. Screens have no
   automated tests.
+- **Not checked on a real phone.** The camera has never read a label on one. The finished screens were checked only in an
+  iOS simulator, not on Android or with a screen reader. See the [device checklist](device-checklist.md).
 
 ## Decisions
 

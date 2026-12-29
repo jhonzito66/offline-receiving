@@ -25,7 +25,7 @@ Tests:
 This is a deliberate limit of a demo. It is **not** enough for real stock:
 
 - The API does not know who made a scan or closed a delivery.
-- One phone cannot be blocked alone. A new token locks out every phone until it gets a new build. Pending scans stay on
+- You cannot block only one phone. A new token locks out every phone until it gets a new build. Pending scans stay on
   each phone during that time.
 - Anyone with the token can read every delivery, add scans and close deliveries.
 - The local setup uses plain HTTP, so others on the same network could read the token.
