@@ -72,7 +72,7 @@ export function BoxSummary({ boxes, show }: { boxes: Box[]; show: CellState[] })
   const shown = show.filter((state) => facts[state][0])
   if (shown.length === 0) return null
   return (
-    <AppText variant="small">
+    <AppText variant="small" accessibilityLabel={shown.map((state) => facts[state][0]).join(', ')}>
       {shown.map((state, index) => (
         <Fragment key={state}>
           {index > 0 && (stacked ? '\n' : ' · ')}

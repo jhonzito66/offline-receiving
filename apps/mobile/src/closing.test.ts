@@ -19,6 +19,7 @@ test('a box rejected here and not received in this delivery is missing', () => {
 const ready: CloseState = {
   differing: 0,
   missing: 0,
+  rejected: 0,
   pending: 0,
   connected: true,
   hasServer: true,
@@ -39,6 +40,12 @@ test('closing says why it is unavailable and when it needs a confirmation', () =
     ],
     [{ differing: 1 }, '1 product differs.', false, `1 product differs. ${end}`],
     [{ missing: 2 }, '2 boxes not received.', false, `2 boxes were not received. ${end}`],
+    [
+      { missing: 3, rejected: 1 },
+      '3 boxes not received (1 rejected).',
+      false,
+      `3 boxes were not received (1 rejected). ${end}`,
+    ],
     [{ pending: 3 }, 'Closing waits for 3 pending scans.', true, null],
     [{ pending: 3, connected: false }, 'Closing waits for 3 pending scans. Connect to send them.', true, null],
     [{ pending: 1, connected: false }, 'Closing waits for 1 pending scan. Connect to send it.', true, null],

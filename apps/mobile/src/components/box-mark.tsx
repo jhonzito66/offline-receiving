@@ -12,8 +12,8 @@ interface Props {
   /** For a cell of the strip, which sets its own width and height and has no check. */
   style?: ViewStyle
   size?: number
-  /** Instead of the color of the status, for a mark on a colored background. It has no check. */
-  color?: string
+  /** The color of the panel behind the mark. The mark is then `onPanel`, and its check has this color. */
+  panel?: string
   /** Milliseconds before a change of status is drawn. */
   delay?: number
   /** Animate a change of status. It never animates when it first appears. */
@@ -21,7 +21,7 @@ interface Props {
 }
 
 /** The state of a box as a shape. Hidden from screen readers, so always put the word next to it. */
-export function BoxMark({ status, style, size = 20, color: fixedColor, delay = 0, animated = false }: Props) {
+export function BoxMark({ status, style, size = 20, panel, delay = 0, animated = false }: Props) {
   const colors = useColors()
   const [shown, setShown] = useState(status)
   const fill = useAnimatedValue(FILL[status])
@@ -52,13 +52,23 @@ export function BoxMark({ status, style, size = 20, color: fixedColor, delay = 0
     received: colors.synced,
     match: colors.synced,
   }[shown]
-  const color = fixedColor ?? statusColor
+  const color = panel ? colors.onPanel : statusColor
+  const scale = size / 20
+  const check = {
+    left: (size - 4 - 10 * scale) / 2,
+    top: (size - 4 - 6 * scale) / 2 - scale,
+    width: 10 * scale,
+    height: 6 * scale,
+    borderLeftWidth: 2 * scale,
+    borderBottomWidth: 2 * scale,
+    borderColor: panel ?? colors.onStatus,
+  }
 
   return (
     <View aria-hidden style={[styles.mark, { width: size, height: size, borderColor: color }, style]}>
       <Animated.View style={[styles.fill, { backgroundColor: color, transform: [{ scaleY: fill }] }]} />
       {shown === 'rejected' && <View style={[styles.bar, { backgroundColor: color }]} />}
-      {!style && !fixedColor && FILL[shown] === 1 && <View style={[styles.check, { borderColor: colors.onStatus }]} />}
+      {!style && FILL[shown] === 1 && <View style={[styles.check, check]} />}
     </View>
   )
 }
@@ -67,14 +77,5 @@ const styles = StyleSheet.create({
   mark: { borderWidth: 2, borderRadius: 3, overflow: 'hidden' },
   fill: { ...StyleSheet.absoluteFill, transformOrigin: 'bottom' },
   bar: { position: 'absolute', left: 0, right: 0, top: '33%', height: '34%' },
-  check: {
-    position: 'absolute',
-    left: 3,
-    top: 4,
-    width: 10,
-    height: 6,
-    borderLeftWidth: 2,
-    borderBottomWidth: 2,
-    transform: [{ rotate: '-45deg' }],
-  },
+  check: { position: 'absolute', transform: [{ rotate: '-45deg' }] },
 })

@@ -55,6 +55,8 @@ export default function ReviewScreen() {
   const boxes = getBoxes(delivery, scans)
   const missing = getMissingBoxes(boxes)
   const notReceived = missing.filter((box) => box.status !== 'pending')
+  /** Rejected, but not missing from stock, so in no other section. */
+  const attention = boxes.filter((box) => box.status === 'rejected' && !missing.includes(box))
   const pending = boxes.filter((box) => box.status === 'pending')
 
   // The answer comes first: storing it on this phone may have failed.
@@ -63,6 +65,7 @@ export default function ReviewScreen() {
   const { failure, reason, blocked, confirmation } = describeClose({
     differing: differences.length,
     missing: missing.length,
+    rejected: missing.filter((box) => box.status === 'rejected').length,
     pending: pending.length,
     // A connection lost during the request does not change the text until the answer.
     connected: connected || closing,
@@ -118,8 +121,8 @@ export default function ReviewScreen() {
       footer={
         closedAt ? (
           <>
-            <AppText variant="heading">{`Closed on ${formatDateTime(closedAt)}.`}</AppText>
-            {closedWithDifferences && <AppText>Closed with differences.</AppText>}
+            <AppText variant="heading">{`Closed on ${formatDateTime(closedAt)}`}</AppText>
+            {closedWithDifferences && <AppText>Closed with differences</AppText>}
           </>
         ) : (
           <>
@@ -155,6 +158,11 @@ export default function ReviewScreen() {
         <SectionTitle>{`${count('box', 'boxes', notReceived.length)} not received`}</SectionTitle>
       )}
       {notReceived.map((box) => (
+        <BoxRow key={box.barcode} box={box} />
+      ))}
+
+      {attention.length > 0 && <SectionTitle>Needs attention</SectionTitle>}
+      {attention.map((box) => (
         <BoxRow key={box.barcode} box={box} />
       ))}
 

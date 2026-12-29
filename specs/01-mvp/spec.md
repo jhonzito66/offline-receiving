@@ -71,7 +71,8 @@ time of the last successful sync, any sync error, and a "Sync now" button.
 - A pending scan is never deleted or hidden, whatever the server or network does.
 - These are refused immediately, with a clear message and no record: empty code, box not on this packing list, box
   already scanned on this phone, box already received according to the last download, delivery closed.
-- A rejected scan stays visible with its reason and what to do next ("Set this box aside and tell your supervisor").
+- A rejected scan stays visible with its reason and what to do next ("Set this box aside and tell
+  your supervisor", or that this delivery already counts the box).
 - The same barcode can be scanned again after a rejection. This is needed when a box is listed in two deliveries.
 - Sync runs when the app opens or returns to the foreground, when the network returns, after a scan while online, every
   30 seconds while scans are pending and the app is open, and on "Sync now". Only one sync runs at a time.

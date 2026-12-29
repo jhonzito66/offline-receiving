@@ -28,12 +28,15 @@ export function getBoxes(delivery: Delivery, scans: StoredScan[]): Box[] {
     const box = listed.get(barcode) ?? null
     const boxScans = own.get(barcode) ?? []
     const status = boxScans.at(-1)?.status ?? (box?.receivedAt ? 'received' : 'not_received')
+    const rejection = boxScans.findLast((scan) => scan.rejection)?.rejection ?? null
+    // The answer to a scan can say it before the next download does.
+    const receivedHere = rejection?.reason === 'already_received' && rejection.deliveryId === delivery.id
     return {
       barcode,
       listed: box,
-      cell: box?.receivedAt || status === 'synced' ? 'received' : status,
+      cell: box?.receivedAt || receivedHere || status === 'synced' ? 'received' : status,
       status,
-      rejection: boxScans.findLast((scan) => scan.rejection)?.rejection ?? null,
+      rejection,
     }
   })
 }

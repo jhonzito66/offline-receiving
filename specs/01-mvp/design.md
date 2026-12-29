@@ -168,7 +168,7 @@ One cell per box, in packing list order, equal widths, 4 dp gap, full width. Hei
 Deliveries.
 
 - Cell precedence: received by the server, then pending, then rejected, then not received. The strip shows what is in
-  stock; the "Needs attention" list shows what to act on.
+  stock; the "Needs attention" list shows every rejected scan and what to do.
 - **More than 20 boxes**: one segment per state with width proportional to its count, minimum 12 dp, same shapes, in the
   order received, pending, rejected, not received.
 - The strip is one image to a screen reader and is hidden, because the summary text beside it carries the same facts.
@@ -232,7 +232,8 @@ plus `Earlier scan rejected: <reason>` in `small`, so the rejection never disapp
 | `not_on_packing_list` | `The server does not have this box on this packing list.` |
 | `delivery_closed` | `The delivery was closed before this scan arrived.` |
 | `invalid_scan` | `The server could not read this scan.` |
-| Every reason, next step | `Set this box aside and tell your supervisor.` |
+| Next step | `Set this box aside and tell your supervisor.` |
+| Next step for a box that this delivery already counts | `It is already counted in this delivery.` |
 
 ### Difference row
 
@@ -261,7 +262,7 @@ The one interrupting dialog is the native `Alert`, used only to confirm closing 
 Full width, minimum height 124, solid panel color, 16 dp padding. Title (`heading`), code (`code`), detail (`body`). It
 stays until the next result, but a saved scan follows its status after a sync. Its space is reserved from the start, so
 nothing below it moves. Left of the title and code, a 44 dp `BoxMark` in `onPanel` tells the tones apart without color:
-half filled for pending, full without a check for synced, barred for stop, none for the others. From a font scale of 1.3
+half filled for pending, full with a check for synced, barred for stop, none for the others. From a font scale of 1.3
 the code goes below the mark and the title, to have the full width. What the operator must do is in 700, after the detail.
 
 | Tone | When |
@@ -269,7 +270,7 @@ the code goes below the mark and the title, to have the full width. What the ope
 | Ready: `surface`, `ink` text | Nothing scanned yet |
 | Saved: `panelSaved` | The write has finished |
 | Notice: `panelNotice` | Refused, and nothing needs doing |
-| Stop: `panelStop` | Refused, not saved or rejected by the server, and the operator must act |
+| Stop: `panelStop` | Refused, not saved or rejected by the server. The operator must act, or read why a box is already counted |
 
 ### Viewfinder and manual entry
 
@@ -281,7 +282,7 @@ the code goes below the mark and the title, to have the full width. What the ope
 - After a result, ignore the same code until it has been out of view for 1.5 seconds. A different code is accepted at
   once, except in the 1.5 seconds after a stop result: a label still in view is answered after that, so that two labels
   in one picture cannot hide a refusal.
-- Below: visible label "Box code", input with placeholder "BOX-000101", and "Add box" beside it. Characters keyboard,
+- Below: visible label "Box code", input with placeholder "BOX-000000", and "Add box" beside it. Characters keyboard,
   automatic capitals, no autocorrect, return key submits, and on an empty field
   closes the keyboard. Trim spaces before checking. A typed code that does not match exactly is matched without case.
 - "Add box" is secondary while "Allow camera" or "Open Settings" is on screen.
@@ -399,7 +400,7 @@ Order follows the hands: aim at the top, answer in the middle, manual entry at t
 | [▄▄][▄▄][▄▄][██][██][  ]             |
 | 2 of 6 received · 3 pending          |
 | Box code                             |
-| [ BOX-000101         ] [  Add box  ] |
+| [ BOX-000000         ] [  Add box  ] |
 +--------------------------------------+
 ```
 
@@ -414,7 +415,7 @@ replaced by an earlier scan's answer: the strip and Delivery show that one.
 | Ready, while typing or without a working camera | Ready | `Type a box code` | `It is printed on the box label.` |
 | Saved | Saved | `Saved. Pending` | Code, then product and weight |
 | Saved, then accepted by the server | Saved | `Saved. Synced` | Same |
-| Saved, then rejected by the server | Stop | `Rejected` | Code, the reason from the Delivery table, `Set this box aside and tell your supervisor.` Announced, no vibration |
+| Saved, then rejected by the server | Stop | `Rejected` | Code, the reason and the next step from the Delivery table. Announced, no vibration |
 | Empty code, with "Add box" | Notice | `No code entered` | `Type the code printed on the box label.` |
 | Scanned here for this delivery | Notice | `Already scanned` | Code, `You do not need to scan it again.` |
 | Scanned here for another delivery | Stop | `Already scanned for D-1001` | Code, `Set this box aside and tell your supervisor.` |
@@ -446,7 +447,7 @@ replaced by an earlier scan's answer: the strip and Delivery show that one.
 
 ### 4. Review and close
 
-Order: what disagrees, what is missing, what is pending, what matches, and the decision at the bottom with its reason.
+Order: what disagrees, what is missing, other rejected boxes, what is pending, what matches, and the decision at the bottom with its reason.
 
 ```
 +--------------------------------------+
@@ -472,7 +473,9 @@ Order: what disagrees, what is missing, what is pending, what matches, and the d
 
 - With no differences the boxes come first, and `Invoice and packing list match` is the heading of the matching rows.
 - Pending boxes have their own section, `3 boxes pending`, and are left out of the "not received" heading. The dialog
-  and the sentence above the button count every box the server has not received.
+  and the sentence above the button count every box the server has not received, and say how many of them were rejected:
+  `3 boxes not received (1 rejected).`
+- A rejected box that is not missing (received by another phone, or no longer listed) is under `Needs attention`.
 - With none missing, `All boxes received`. With an empty packing list, `This packing list has no boxes.` instead.
 - Headings use correct singular and plural.
 
@@ -488,7 +491,7 @@ A failed close adds its own block above the sentence, which keeps saying why clo
 | 409 from the server | `Not closed. The server found differences this phone did not show. Check the list and try again.` Stay busy until the refresh ends, then use the "differences" row whatever the local result. If the phone still finds none, no sentence | `Close with differences` |
 | Connection lost during close, or an unreadable answer | `Not confirmed. The delivery may already be closed. It is safe to try again.` Without the last sentence while closing is unavailable. Once a later sync finds the delivery open: `Not closed.` and the cause | Same as before |
 | Other error | `Not closed.` and the cause from the sync table | Same as before |
-| Closed | `Closed on 29 Dec at 10:05.` (`heading`) and, if true, `Closed with differences.` | None |
+| Closed | `Closed on 29 Dec at 10:05` (`heading`) and, if true, `Closed with differences` | None |
 
 **Dialog**: title `Close D-1002 with differences?`, text `3 products differ. 1 box was not received. A closed delivery
 cannot be reopened.`, buttons `Go back` and `Close with differences`.
@@ -509,7 +512,7 @@ From a font scale of **1.3** (`useWindowDimensions().fontScale`):
 - The status label moves under the product line, and ` · ` separators become line breaks.
 
 From **1.6**, or when the window height divided by the font scale is under **500**, as in landscape: the sync bar and
-footers scroll with the content. From 1.6 the camera area is 160 dp, whatever the height. Scan is always
+footers scroll with the content. On Delivery the actions then come right after the label, before the boxes. From 1.6 the camera area is 160 dp, whatever the height. Scan is always
 inside a scroll view, which also covers landscape. Cells and marks do not scale; the words beside them do.
 
 ### One-handed reach

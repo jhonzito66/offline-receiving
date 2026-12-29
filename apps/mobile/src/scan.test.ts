@@ -71,6 +71,9 @@ test('a saved scan follows its status after a sync', () => {
     detail: 'Already received in D-2 on 29\u00a0Dec at\u00a009:20.',
     next: setAside,
   })
+  // Another phone received it in this same delivery: the box is fine.
+  const counted = describeScan(saved, { ...stored, status: 'rejected', rejection }, 'D-1', false, true)
+  assert.equal(counted.next, 'It is already counted in this delivery.')
 })
 
 test('each refusal has its own panel', () => {

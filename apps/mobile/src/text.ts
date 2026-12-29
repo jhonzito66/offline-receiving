@@ -20,6 +20,8 @@ const MONTHS = [
 ]
 
 export const NEXT_STEP = 'Set this box aside and tell your supervisor.'
+/** For a rejected box whose cell is `received`: another phone received it in this same delivery, so it is fine. */
+export const NEXT_STEP_COUNTED = 'It is already counted in this delivery.'
 
 export const statusWords: Record<BoxStatus | 'match', string> = {
   not_received: 'Not received',
@@ -75,7 +77,7 @@ export function join(facts: string[], stacked: boolean) {
 /** For accessibility labels: writes out what a screen reader would spell or misread. */
 export function spoken(text: string) {
   return text
-    .replaceAll(' · ', ', ')
+    .replace(/ · |\n/g, ', ')
     .replaceAll('\u00a0', ' ')
     .replace(/\bkg\b/g, 'kilograms')
     .replace(/(\d) ([A-Z][a-z]{2})\b/g, (match, digit, short) => {

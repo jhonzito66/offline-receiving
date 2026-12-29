@@ -16,7 +16,7 @@ export default function DeliveryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { deliveries, scans } = useAppData()
   const colors = useColors()
-  const { stacked } = useTextScale()
+  const { stacked, scrollAll } = useTextScale()
   const router = useRouter()
 
   const delivery = deliveries.find((item) => item.id === id)
@@ -49,29 +49,28 @@ export default function DeliveryScreen() {
     />
   )
 
+  const actions =
+    delivery.status === 'closed' ? (
+      review('See review', 'secondary')
+    ) : (
+      <View style={stacked ? styles.column : styles.row}>
+        <View style={!stacked && styles.narrow}>
+          {review('Review and close', complete ? 'primary' : 'secondary')}
+        </View>
+        <View style={!stacked && styles.wide}>
+          <Button
+            label="Scan boxes"
+            variant={complete ? 'secondary' : 'primary'}
+            prominent
+            height={72}
+            onPress={() => router.navigate({ pathname: '/delivery/[id]/scan', params: { id } })}
+          />
+        </View>
+      </View>
+    )
+
   return (
-    <Screen
-      footer={
-        delivery.status === 'closed' ? (
-          review('See review', 'secondary')
-        ) : (
-          <View style={stacked ? styles.column : styles.row}>
-            <View style={!stacked && styles.narrow}>
-              {review('Review and close', complete ? 'primary' : 'secondary')}
-            </View>
-            <View style={!stacked && styles.wide}>
-              <Button
-                label="Scan boxes"
-                variant={complete ? 'secondary' : 'primary'}
-                prominent
-                height={72}
-                onPress={() => router.navigate({ pathname: '/delivery/[id]/scan', params: { id } })}
-              />
-            </View>
-          </View>
-        )
-      }
-    >
+    <Screen footer={!scrollAll && actions}>
       <View
         accessible
         accessibilityLabel={speak([delivery.supplier, headline, outcome, rest.join(', ')])}
@@ -86,6 +85,9 @@ export default function DeliveryScreen() {
           show={closedAt ? ['received', 'pending', 'rejected', 'not_received'] : ['pending', 'rejected', 'not_received']}
         />
       </View>
+
+      {/* Before the boxes, or they would be below the whole list. */}
+      {scrollAll && <View style={styles.actions}>{actions}</View>}
 
       {rejected.length > 0 && <SectionTitle>Needs attention</SectionTitle>}
       {rejected.map((box) => (
@@ -103,6 +105,7 @@ export default function DeliveryScreen() {
 
 const styles = StyleSheet.create({
   label: { margin: 16, marginBottom: 0, padding: 16, gap: 8, borderWidth: 2, borderRadius: 4 },
+  actions: { paddingHorizontal: 16, paddingTop: 16 },
   empty: { paddingHorizontal: 16, paddingTop: 24 },
   row: { flexDirection: 'row', gap: 8 },
   column: { gap: 8 },
