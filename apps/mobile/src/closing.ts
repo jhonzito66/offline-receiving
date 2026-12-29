@@ -8,23 +8,30 @@ export function getMissingBoxes(boxes: Box[]) {
 }
 
 /** The request may have reached the server without its answer reaching the phone. */
-export function describeCloseProblem(problem: ApiErrorKind) {
-  switch (problem) {
-    case 'timeout':
-    case 'unreachable':
-    case 'invalid_response':
-      return 'Not confirmed. The delivery may already be closed. It is safe to try again.'
-    case 'differences_not_accepted':
-      return `Not closed. ${problemText[problem]} Check the list and try again.`
-    default:
-      return `Not closed. ${problemText[problem]}`
+export function mayBeClosed(problem: ApiErrorKind) {
+  return problem === 'timeout' || problem === 'unreachable' || problem === 'invalid_response'
+}
+
+export interface CloseFailure {
+  title: string
+  text: string
+}
+
+export function describeCloseFailure(
+  problem: ApiErrorKind,
+  { blocked = false, foundOpen = false } = {},
+): CloseFailure {
+  if (mayBeClosed(problem) && !foundOpen) {
+    return { title: 'Not confirmed.', text: `The delivery may already be closed.${blocked ? '' : ' It is safe to try again.'}` }
   }
+  const next = problem === 'differences_not_accepted' ? ' Check the list and try again.' : ''
+  return { title: 'Not closed.', text: problemText[problem] + next }
 }
 
 export interface CloseState {
   /** Products that differ. */
   differing: number
-  /** Boxes the server has not received. */
+  /** Boxes the server has not received, with the pending ones. */
   missing: number
   /** Scans of this delivery. */
   pending: number
@@ -32,9 +39,12 @@ export interface CloseState {
   hasServer: boolean
   /** Why the last attempt to close failed, or null. */
   problem: ApiErrorKind | null
+  /** A sync after that attempt found the delivery still open. */
+  foundOpen: boolean
 }
 
 export interface CloseDescription {
+  failure: CloseFailure | null
   /** The sentence above the button. */
   reason: string
   blocked: boolean
@@ -43,7 +53,7 @@ export interface CloseDescription {
 }
 
 export function describeClose(state: CloseState): CloseDescription {
-  const { differing, missing, pending, connected, hasServer, problem } = state
+  const { differing, missing, pending, connected, hasServer, problem, foundOpen } = state
   const products = differing ? [`${count('product differs', 'products differ', differing)}.`] : []
   const boxes = count('box', 'boxes', missing)
   const facts = missing ? [...products, `${boxes} not received.`] : products
@@ -54,17 +64,17 @@ export function describeClose(state: CloseState): CloseDescription {
     obstacle = `Closing waits for ${count('pending scan', 'pending scans', pending)}.`
     if (!connected) obstacle += ` Connect to send ${pending === 1 ? 'it' : 'them'}.`
   } else if (!connected) obstacle = 'Connect to close this delivery. The comparison works offline.'
+  const blocked = obstacle !== ''
 
-  const failure = problem ? describeCloseProblem(problem) : ''
-  const status = facts.join(' ') || 'Everything matches. All boxes received.'
   // After a 409 the server decides, whatever this phone finds.
   const differs = facts.length > 0 || problem === 'differences_not_accepted'
   const asked = missing ? [...products, `${boxes} ${missing === 1 ? 'was' : 'were'} not received.`] : products
-  if (asked.length === 0) asked.push(problemText.differences_not_accepted)
+  const question = asked.join(' ') || problemText.differences_not_accepted
 
   return {
-    reason: [failure, obstacle].filter(Boolean).join(' ') || status,
-    blocked: obstacle !== '',
-    confirmation: differs ? [...asked, 'A closed delivery cannot be reopened.'].join(' ') : null,
+    failure: problem && describeCloseFailure(problem, { blocked, foundOpen }),
+    reason: obstacle || facts.join(' ') || (differs ? '' : 'Everything matches. All boxes received.'),
+    blocked,
+    confirmation: differs ? `${question} A closed delivery cannot be reopened.` : null,
   }
 }

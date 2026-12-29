@@ -94,7 +94,8 @@ offline. Character comes from weight and from the code treatment below, not from
 - Numbers use `fontVariant: ['tabular-nums']`. Weights in columns are right-aligned.
 - Sentence case everywhere. No all-caps, no letter spacing.
 - Weights always show three decimals ("12.500 kg"), because one gram is a difference. Convert only in one formatter.
-- Times are device-local, 24-hour: "09:12" today, "28 Dec, 09:12" otherwise.
+- Times are device-local, 24-hour: "09:12" today, "28 Dec, 09:12" otherwise. A sentence uses "29 Dec at 09:20", with
+  non-breaking spaces inside the day and after "at", so a line breaks only before "at".
 
 ### Space, shape, targets
 
@@ -173,15 +174,16 @@ Deliveries.
 - The strip is one image to a screen reader and is hidden, because the summary text beside it carries the same facts.
 - **Summary text**: "2 of 6 received", then only the counts that are not zero: "3 pending · 1 rejected · 1 not
   received". Deliveries and Scan leave out "not received", because the empty cells and the total already say it. A pending
-  scan is never counted as received. On Deliveries and Scan, the pending and rejected counts are 600 in their status
-  color.
+  scan is never counted as received. The pending and rejected counts are 600 in their status color, and "not received"
+  is regular in `inkMuted`.
 
 ### Sync bar
 
 Directly under the header on Deliveries, Delivery and Review. Minimum height 105, which fits a failure with
 pending scans, so the page does not jump when the state changes. Text on the left, centered vertically; "Sync now"
 (48 dp) on the right, left out when the build has no server address. "Last sync" always starts its own line. The bar
-stays in place while the list scrolls. Counts use a non-breaking space, so a number never ends a line without its word.
+stays in place while the list scrolls, except with large text or on a short screen. Counts use a non-breaking space, so
+a number never ends a line without its word.
 
 The bar is never a live region. When a sync the user started ends, the app announces the final bar text once. On
 Delivery, the settled scans come first, in the same announcement.
@@ -248,6 +250,9 @@ and "Packing list", with right-aligned weights. Say the direction in words; neve
 
 One component for empty, error and confirmation blocks: heading, one or two sentences, at most one button, left-aligned
 on `surface`. Errors stay until the state changes or the action is tried again.
+
+A failed close is the exception: a block above the reason and button in the Review footer, with `attentionTint` fill,
+radius 4, `ink` text and the first sentence in 700.
 
 The one interrupting dialog is the native `Alert`, used only to confirm closing with differences.
 
@@ -361,10 +366,10 @@ only framed object on the screen. It is the label.
 | State | Shown |
 |---|---|
 | Loading | `Loading delivery` after 200 ms |
-| Not in local data | **Delivery not found** / `It is not on this phone. Go back and sync.` |
+| Not in local data | **Delivery not found** / `It is not on this phone. Sync to check for it.` |
 | No boxes on the packing list | `This packing list has no boxes.` Review stays available |
 | Offline, pending, synced, rejected, received | Bar, strip and rows as defined above |
-| Closed | Count line becomes `Closed on 29 Dec at 10:05`, with `Closed with differences` below if true. The footer has one secondary button, `See review`. Pending and rejected scans stay visible |
+| Closed | Count line becomes `Closed on 29 Dec at 10:05`, with `Closed with differences` below if true. The small line then starts with the count: `5 of 6 received · 2 rejected`. The footer has one secondary button, `See review`. Pending and rejected scans stay visible |
 
 **Screen reader**: title, sync bar, supplier and summary, "Needs attention" heading, rejected rows, "Boxes" heading,
 rows, footer. A row reads as one item: "BOX-000104. Rice 10 kilograms. Rejected. Already received in D-1001… Set this
@@ -426,7 +431,7 @@ and pending first.
 
 ### 4. Review and close
 
-Order: what disagrees, what is missing, what matches, and the decision at the bottom with its reason.
+Order: what disagrees, what is missing, what is pending, what matches, and the decision at the bottom with its reason.
 
 ```
 +--------------------------------------+
@@ -450,25 +455,31 @@ Order: what disagrees, what is missing, what matches, and the decision at the bo
 +--------------------------------------+
 ```
 
-With no differences the first heading is `Invoice and packing list match`. With none missing, `All boxes received`.
-Headings use correct singular and plural.
+- With no differences the boxes come first, and `Invoice and packing list match` is the heading of the matching rows.
+- Pending boxes have their own section, `3 boxes pending`, and are left out of the "not received" heading. The dialog
+  and the sentence above the button count every box the server has not received.
+- With none missing, `All boxes received`. With an empty packing list, `This packing list has no boxes.` instead.
+- Headings use correct singular and plural.
 
-| State | Sentence above the button | Button |
+A failed close adds its own block above the sentence, which keeps saying why closing is unavailable or what differs.
+
+| State | Above the button | Button |
 |---|---|---|
 | No differences, all received | `Everything matches. All boxes received.` | `Close delivery`. Closes directly |
 | Differences or missing boxes | `3 products differ. 1 box not received.` | `Close with differences`. Opens the dialog |
 | Scans pending | `Closing waits for 3 pending scans.` Offline, add `Connect to send them.` | Unavailable |
 | Offline, nothing pending | `Connect to close this delivery. The comparison works offline.` | Unavailable |
-| Closing | Unchanged | `Closing`, busy |
-| 409 from the server | `Not closed. The server found differences this phone did not show. Check the list and try again.` Refresh, then use the "differences" row whatever the local result | `Close with differences` |
-| Connection lost during close, or an unreadable answer | `Not confirmed. The delivery may already be closed. It is safe to try again.` | Same as before |
+| Closing | Unchanged, even if the connection drops | `Closing`, busy |
+| 409 from the server | `Not closed. The server found differences this phone did not show. Check the list and try again.` Stay busy until the refresh ends, then use the "differences" row whatever the local result. If the phone still finds none, no sentence | `Close with differences` |
+| Connection lost during close, or an unreadable answer | `Not confirmed. The delivery may already be closed. It is safe to try again.` Without the last sentence while closing is unavailable. Once a later sync finds the delivery open: `Not closed.` and the cause | Same as before |
 | Other error | `Not closed.` and the cause from the sync table | Same as before |
-| Closed | `Closed on 29 Dec at 10:05.` and, if true, `Closed with differences.` | None |
+| Closed | `Closed on 29 Dec at 10:05.` (`heading`) and, if true, `Closed with differences.` | None |
 
 **Dialog**: title `Close D-1002 with differences?`, text `3 products differ. 1 box was not received. A closed delivery
 cannot be reopened.`, buttons `Go back` and `Close with differences`.
 
-On success, stay on the screen, show the closed state and announce "Delivery D-1002 closed." **Loading** and **Delivery
+On success, stay on the screen, show the closed state and announce "Delivery D-1002 closed." If the answer was lost,
+announce it once when a sync shows that the delivery closed. A failure is announced too. **Loading** and **Delivery
 not found**: as on Delivery. **Screen reader**: title, sync bar, sections as headings with their rows, reason, button.
 A difference reads "Rice 10 kilograms. Packing list is 0.500 kilograms lighter. Invoice 40.000 kilograms. Packing list
 39.500 kilograms."
@@ -482,7 +493,8 @@ From a font scale of **1.3** (`useWindowDimensions().fontScale`):
 - Sync bar, rows, weights and footers stack in one column. "Sync now" and "Add box" become full width.
 - The status label moves under the product line, and ` · ` separators become line breaks.
 
-From **1.6**: the sync bar and footers scroll with the content, and the camera area is 160 dp. Scan is always
+From **1.6**, or when the window height divided by the font scale is under **500**, as in landscape: the sync bar and
+footers scroll with the content. From 1.6 the camera area is 160 dp, whatever the height. Scan is always
 inside a scroll view, which also covers landscape. Cells and marks do not scale; the words beside them do.
 
 ### One-handed reach
