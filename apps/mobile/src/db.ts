@@ -1,4 +1,4 @@
-import { MAX_SCANS_PER_SYNC } from '@offline-receiving/shared'
+import { MAX_SCANS_PER_SYNC, validateScan } from '@offline-receiving/shared'
 import type { Delivery, PackingListBox, Scan, ScanResult } from '@offline-receiving/shared'
 import type { SQLiteDatabase } from 'expo-sqlite'
 
@@ -20,9 +20,9 @@ export interface StoredScan extends Scan {
 export type SaveScanResult =
   | { status: 'saved'; box: PackingListBox }
   | { status: 'refused'; reason: 'empty_code' | 'not_on_packing_list' | 'delivery_closed' }
-  /** `deliveryId` is where the box was scanned, which may be another delivery. */
+  /** `deliveryId` is where the box was scanned or received, which may be another delivery. */
   | { status: 'refused'; reason: 'already_scanned'; deliveryId: string }
-  | { status: 'refused'; reason: 'already_received'; receivedAt: string }
+  | { status: 'refused'; reason: 'already_received'; receivedAt: string; deliveryId: string }
 
 /** Safe to call on every launch. */
 export function createTables(db: Database) {
@@ -43,13 +43,13 @@ export function createTables(db: Database) {
   `)
 }
 
-/** Confirm the scan on screen only after this returns `saved`. It throws when the write fails. */
+/** Confirm the scan on screen only after this returns `saved`. It throws when the scan is invalid or the write fails. */
 export function saveScan(db: Database, scan: Scan): SaveScanResult {
   const barcode = scan.barcode.trim()
   if (!barcode) return { status: 'refused', reason: 'empty_code' }
 
-  const row = db.getFirstSync<{ data: string }>('SELECT data FROM deliveries WHERE id = ?', [scan.deliveryId])
-  const delivery = row && (JSON.parse(row.data) as Delivery)
+  const deliveries = getDeliveries(db)
+  const delivery = deliveries.find((item) => item.id === scan.deliveryId)
   const box = delivery?.boxes.find((item) => item.barcode === barcode)
   if (!delivery || !box) return { status: 'refused', reason: 'not_on_packing_list' }
 
@@ -58,9 +58,15 @@ export function saveScan(db: Database, scan: Scan): SaveScanResult {
     [barcode],
   )
   if (earlier) return { status: 'refused', reason: 'already_scanned', deliveryId: earlier.delivery_id }
-  if (box.receivedAt) return { status: 'refused', reason: 'already_received', receivedAt: box.receivedAt }
+  // `receivedAt` is set only in the delivery that received the box, so look in all of them.
+  for (const { id, boxes } of deliveries) {
+    const receivedAt = boxes.find((item) => item.barcode === barcode)?.receivedAt
+    if (receivedAt) return { status: 'refused', reason: 'already_received', receivedAt, deliveryId: id }
+  }
   if (delivery.status === 'closed') return { status: 'refused', reason: 'delivery_closed' }
 
+  // One malformed ID makes the API refuse the whole batch, so saving it would block every later sync.
+  if (!validateScan({ ...scan, barcode }).scan) throw new Error('Invalid scan')
   db.runSync("INSERT INTO scans (id, delivery_id, barcode, scanned_at, status) VALUES (?, ?, ?, ?, 'pending')", [
     scan.id,
     scan.deliveryId,
@@ -79,7 +85,10 @@ export function getPendingScans(db: Database): Scan[] {
   )
 }
 
-/** Every scan in the order it was saved, so the last one for a barcode is its current state. */
+/**
+ * Every scan in the order it was saved. The last one for a delivery and barcode is that box's state in that delivery:
+ * the same barcode can be rejected in one delivery and pending in another.
+ */
 export function getScans(db: Database): StoredScan[] {
   return db
     .getAllSync<Scan & Pick<StoredScan, 'status'> & { reason: string | null; detail: string | null }>(

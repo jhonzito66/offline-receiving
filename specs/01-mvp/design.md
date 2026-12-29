@@ -397,6 +397,7 @@ and pending first.
 | Scanned here for this delivery | Notice | `Already scanned` | Code, `You do not need to scan it again.` |
 | Scanned here for another delivery | Stop | `Already scanned for D-1001` | Code, `Set this box aside and tell your supervisor.` |
 | Received, by the last download | Notice | `Already received` | Code, `Received on 29 Dec at 09:20.` |
+| Received in another delivery, by the last download | Stop | `Already received in D-1001` | Code, `Set this box aside and tell your supervisor.` |
 | Not on this list | Stop | `Not on this packing list` | Code, `Set this box aside and tell your supervisor.` |
 | Delivery closed | Stop | `Delivery closed` | Code, `No more boxes can be added. Set this box aside and tell your supervisor.` |
 | Write failed | Stop | `Not saved` | Code, `The phone could not save this box. Scan it again. If this repeats, tell your supervisor.` |

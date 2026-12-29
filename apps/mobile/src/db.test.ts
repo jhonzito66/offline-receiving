@@ -93,7 +93,12 @@ test('each refusal has its reason and leaves no record', () => {
     [
       delivery('D-1', [], { boxes: [box('A'), box('R', LATER)] }),
       delivery('D-2', ['D']),
-      delivery('D-3', ['E'], { status: 'closed', closedAt: NOW, closedWithDifferences: false }),
+      delivery('D-3', [], {
+        status: 'closed',
+        closedAt: NOW,
+        closedWithDifferences: false,
+        boxes: [box('E'), box('F', LATER)],
+      }),
     ],
     NOW,
   )
@@ -102,7 +107,12 @@ test('each refusal has its reason and leaves no record', () => {
   assert.deepEqual(saveScan(db, scan(1, ' \n')), refused('empty_code'))
   assert.deepEqual(saveScan(db, scan(1, 'D')), refused('not_on_packing_list'))
   assert.deepEqual(saveScan(db, scan(1, 'A', 'D-9')), refused('not_on_packing_list'))
-  assert.deepEqual(saveScan(db, scan(1, 'R')), refused('already_received', { receivedAt: LATER }))
+  assert.deepEqual(saveScan(db, scan(1, 'R')), refused('already_received', { receivedAt: LATER, deliveryId: 'D-1' }))
+  // Received comes before closed: the operator has nothing to do.
+  assert.deepEqual(
+    saveScan(db, scan(1, 'F', 'D-3')),
+    refused('already_received', { receivedAt: LATER, deliveryId: 'D-3' }),
+  )
   assert.deepEqual(saveScan(db, scan(1, 'E', 'D-3')), refused('delivery_closed'))
   assert.deepEqual(getScans(db), [])
 })
@@ -116,6 +126,23 @@ test('a box already scanned on this phone is refused with the delivery it was sc
   applyResults(db, [accepted(1)])
   assert.deepEqual(saveScan(db, scan(2, 'C', 'D-2')), refusal)
   assert.equal(getScans(db).length, 1)
+})
+
+test('a box received in another delivery is refused with that delivery', () => {
+  const { db } = open()
+  replaceDeliveries(db, [delivery('D-1', [], { boxes: [box('C', LATER)] }), delivery('D-3', ['C'])], NOW)
+  const refusal = { status: 'refused', reason: 'already_received', receivedAt: LATER, deliveryId: 'D-1' }
+  assert.deepEqual(saveScan(db, scan(1, 'C', 'D-3')), refusal)
+  assert.deepEqual(getScans(db), [])
+})
+
+test('a scan the API would refuse is not saved', () => {
+  const db = openWithDeliveries()
+  const valid = scan(1, 'A')
+  for (const bad of [{ ...valid, id: 'ABCDEF00-0000-4000-8000-000000000001' }, { ...valid, scannedAt: 'today' }]) {
+    assert.throws(() => saveScan(db, bad), /invalid scan/i)
+  }
+  assert.deepEqual(getScans(db), [])
 })
 
 test('SQLite itself refuses a second active scan of a box', () => {
@@ -134,21 +161,22 @@ test('a failed write throws instead of reporting a saved scan', () => {
 
 test('a rejected box can be scanned again, and the rejection stays', () => {
   const db = openWithDeliveries()
-  saveScan(db, scan(1, 'C'))
+  // The second scan has the lower ID, so only the order of saving puts it last.
+  saveScan(db, scan(2, 'C'))
   const rejection: ScanResult = {
-    id: uuid(1),
+    id: uuid(2),
     status: 'rejected',
     reason: 'already_received',
     receivedAt: LATER,
     deliveryId: 'D-2',
   }
   assert.equal(applyResults(db, [rejection]), 1)
-  assert.equal(saveScan(db, scan(2, 'C')).status, 'saved')
+  assert.equal(saveScan(db, scan(1, 'C')).status, 'saved')
   assert.deepEqual(getScans(db), [
-    { ...scan(1, 'C'), status: 'rejected', rejection },
-    { ...scan(2, 'C'), status: 'pending', rejection: null },
+    { ...scan(2, 'C'), status: 'rejected', rejection },
+    { ...scan(1, 'C'), status: 'pending', rejection: null },
   ])
-  assert.deepEqual(getPendingScans(db), [scan(2, 'C')])
+  assert.deepEqual(getPendingScans(db), [scan(1, 'C')])
 })
 
 test('pending scans come oldest first, 100 at a time', () => {
