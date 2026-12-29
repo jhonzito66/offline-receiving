@@ -59,8 +59,12 @@ export const textStyles = {
   smallStrong: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
 } satisfies Record<string, TextStyle>
 
-/** `stacked`: rows become columns. `large`: the footer and the sync bar scroll with the content. */
+/**
+ * `stacked`: rows become columns. `large`: the text is so large that rows no longer fit.
+ * `scrollAll`: the sync bar and the footer scroll with the content, or they would cover it. Also on a short screen.
+ */
 export function useTextScale() {
-  const { fontScale } = useWindowDimensions()
-  return { stacked: fontScale >= 1.3, large: fontScale >= 1.6 }
+  const { fontScale, height } = useWindowDimensions()
+  const large = fontScale >= 1.6
+  return { stacked: fontScale >= 1.3, large, scrollAll: large || height / fontScale < 500 }
 }

@@ -32,12 +32,13 @@ test('weights always have three decimals', () => {
 test('times are local, with the day when it is not today', () => {
   assert.equal(formatTime(TODAY, NOW), '09:02')
   assert.equal(formatTime(new Date(2026, 11, 28, 23, 5).toISOString(), NOW), '28 Dec, 23:05')
-  assert.equal(formatDateTime(TODAY), '29 Dec at 09:02')
+  assert.equal(formatDateTime(TODAY), '29\u00a0Dec at\u00a009:02')
   assert.equal(formatDay('2026-03-01'), '1 Mar')
 })
 
 test('screen readers get whole words', () => {
   assert.equal(spoken('Rice 10 kg, 10.000 kg, 29 Dec at 09:02'), 'Rice 10 kilograms, 10.000 kilograms, 29 December at 09:02')
+  assert.equal(spoken(formatDateTime(TODAY)), '29 December at 09:02')
   assert.equal(spoken('Can 5 Red'), 'Can 5 Red')
 })
 
@@ -53,7 +54,7 @@ test('every rejection and every difference has its own words', () => {
   const rejections: [NonNullable<StoredScan['rejection']>, string][] = [
     [
       { id: '1', status: 'rejected', reason: 'already_received', receivedAt: TODAY, deliveryId: 'D-1001' },
-      'Already received in D-1001 on 29 Dec at 09:02.',
+      'Already received in D-1001 on 29\u00a0Dec at\u00a009:02.',
     ],
     [
       { id: '1', status: 'rejected', reason: 'not_on_packing_list' },

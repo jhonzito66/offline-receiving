@@ -1,5 +1,5 @@
 import { MAX_SCANS_PER_SYNC, validateScan } from '@offline-receiving/shared'
-import type { Delivery, PackingListBox, Scan, ScanResult } from '@offline-receiving/shared'
+import type { CloseResponse, Delivery, PackingListBox, Scan, ScanResult } from '@offline-receiving/shared'
 import type { SQLiteDatabase } from 'expo-sqlite'
 
 /**
@@ -133,6 +133,16 @@ export function replaceDeliveries(db: Database, deliveries: Delivery[], syncedAt
     }
     db.runSync("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_sync', ?)", [syncedAt])
   })
+}
+
+/** Keeps a close that the server confirmed, even if the next download fails. */
+export function closeLocalDelivery(db: Database, deliveryId: string, answer: CloseResponse) {
+  db.runSync(
+    `UPDATE deliveries SET data = json_set(
+       data, '$.status', 'closed', '$.closedAt', ?, '$.closedWithDifferences', json(?)
+     ) WHERE id = ?`,
+    [answer.closedAt, JSON.stringify(answer.closedWithDifferences), deliveryId],
+  )
 }
 
 export function getDeliveries(db: Database): Delivery[] {

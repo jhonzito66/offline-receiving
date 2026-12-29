@@ -6,11 +6,11 @@ import { SyncBar } from './sync-bar.tsx'
 
 /**
  * Sync bar, scrolling content and an optional footer with the main actions: Deliveries, Delivery and Review.
- * With large text the bar and the footer scroll too, because they could cover the whole screen.
+ * With large text or on a short screen the bar and the footer scroll too, because they could cover the whole screen.
  */
 export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const colors = useColors()
-  const { large } = useTextScale()
+  const { scrollAll } = useTextScale()
   const { bottom, left, right } = useSafeAreaInsets()
   const actions = footer && (
     <View
@@ -24,13 +24,13 @@ export function Screen({ children, footer }: { children: ReactNode; footer?: Rea
   )
   return (
     <View style={[styles.screen, { backgroundColor: colors.canvas, paddingLeft: left, paddingRight: right }]}>
-      {!large && <SyncBar />}
+      {!scrollAll && <SyncBar />}
       <ScrollView contentContainerStyle={{ paddingBottom: footer ? 0 : bottom }}>
-        {large && <SyncBar />}
+        {scrollAll && <SyncBar />}
         {children}
-        {large && actions}
+        {scrollAll && actions}
       </ScrollView>
-      {!large && actions}
+      {!scrollAll && actions}
     </View>
   )
 }
