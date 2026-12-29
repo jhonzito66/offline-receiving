@@ -46,6 +46,10 @@ export default function RootLayout() {
           {/* Here and not in the screen, so that the title also shows when the guard replaces the screen. */}
           <Stack.Screen name="index" options={{ title: 'Deliveries' }} />
           <Stack.Screen name="delivery/[id]/index" options={({ route }) => ({ title: deliveryId(route) })} />
+          <Stack.Screen
+            name="delivery/[id]/review"
+            options={({ route }) => ({ title: `Review ${deliveryId(route)}` })}
+          />
         </Stack>
       </AppDataProvider>
     </ThemeProvider>
