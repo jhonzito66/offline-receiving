@@ -11,7 +11,8 @@ export async function openTestDatabase() {
 
   const url = new URL(databaseUrl)
   url.pathname = '/receiving_test'
-  const db = new pg.Pool({ connectionString: url.href })
+  // Not UTC, so that a missing time zone conversion fails a test.
+  const db = new pg.Pool({ connectionString: url.href, options: '-c timezone=Asia/Tokyo' })
   try {
     await resetTestDatabase(db)
   } catch (error) {
