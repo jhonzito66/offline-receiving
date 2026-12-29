@@ -62,7 +62,6 @@ A row without a link is not added.
   `BOX-00010` ([PR 16](https://github.com/jhonzito66/offline-receiving/pull/16)).
 - **Reviews of separate PRs missed problems between screens.** The blank "synced" mark and the wrong instruction passed those
   reviews. They were found later, when all four screens were checked together ([PR 17](https://github.com/jhonzito66/offline-receiving/pull/17)).
-
 - **The first fix for a misread label did not work.** Asking for two equal reads looked right and passed its test. In the emulator
   the wrong code still came back in 2 of 13 passes. A log of 400 reads showed why, and the rule was changed
   ([PR 19](https://github.com/jhonzito66/offline-receiving/pull/19)).

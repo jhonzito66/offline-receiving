@@ -37,5 +37,4 @@ Fix a bug with a test that fails without the fix.
 
 - Conventional commits, such as `feat: reject scans for closed deliveries`.
 - Fill in every line of the Workflow section in the PR template. Use real results, and say what was not verified.
-- A PR is merged after a separate agent has reviewed it and the checks pass. The owner approved the work up to
-  the last phase, and only the owner makes the repository public.
+- A PR is merged after a separate agent has reviewed it and the checks pass. The owner approves each phase.
