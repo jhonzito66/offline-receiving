@@ -21,8 +21,8 @@ questions and approves the direction. This page describes the process and links 
 
 ## Tools and skills
 
-The owner set up this workflow in Claude Code before the project: one command that runs the steps, and one agent for each role. Most of them load a
-skill, a file of instructions for one kind of work.
+The owner set up this workflow in Claude Code before the project: one command that runs the steps, and agents for the
+spec, the code and the reviews. A general agent did the design. Most agents load a skill, a file of instructions for one kind of work.
 
 | Step | Agent | Skill or format | What it adds |
 |---|---|---|---|
