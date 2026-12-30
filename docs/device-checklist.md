@@ -6,6 +6,7 @@ again in the running app after the fix, and passed.
 
 - **iOS**: debug build, iPhone 17 Pro simulator, iOS 26.5, 2026-12-29
 - **Android**: release build, Pixel 7 emulator, Android 15, 2026-12-29
+- **Expo Go**: version 58 on the same two, started with the commands of the README, 2026-12-29
 - **Server**: the API and PostgreSQL in Docker on the same computer
 - **Input**: real taps and key events sent by the AI agent, not by a person
 
@@ -47,11 +48,25 @@ The emulator has a virtual camera in a virtual room. The label was an image on t
 | Text at 200%, in dark mode, on deliveries, delivery detail and scan | Pass. Nothing cut off |
 | Landscape on delivery detail and scan | Pass |
 
+## Expo Go, and a conflict between two installs
+
+The simulator and the emulator were used one after the other, because one computer ran both.
+
+| Check | Result |
+| --- | --- |
+| `npm run mobile -- --ios` and `-- --android` open the app in Expo Go | Pass |
+| iOS: API stopped, `BOX-000101` and `BOX-000104` added in `D-1001`, the simulator shut down | Pass. Both were still there after the restart |
+| Android: the camera reads the label of `BOX-000104` in `D-1003` | Pass. Saved and synced |
+| Android: airplane mode on, one box added, airplane mode off | Pass. It synced by itself in a few seconds |
+| iOS opened again | Pass. `BOX-000101` accepted. `BOX-000104` rejected with "Already received in D-1003 on 29 December at 21:39", which the Android app had done |
+
+Shaking the phone opens the developer menu of Expo Go. It is not part of this app.
+
 ## Not checked
 
 - A real phone: a real camera and paper label, vibration, leaving Wi-Fi range, use with one hand
 - VoiceOver and TalkBack. Only the text that iOS exposes to them was read
-- Two phones at the same time: the second one was always an API client
+- Two phones that sync in the same second. The automated tests cover this on the server
 
 ## Known limits
 
