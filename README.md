@@ -22,6 +22,8 @@ the sync, the iPhone gave the reason: "Already received in D-1003 on 29 December
 
 Expo and React Native, TypeScript, SQLite, Fastify, PostgreSQL, Docker, GitHub Actions.
 
+**Documentation:** [Architecture](docs/architecture.md) · [Decisions](docs/decisions) · [Spec](specs/01-mvp/spec.md) · [Plan](specs/01-mvp/plan.md) · [Design guide](specs/01-mvp/design.md) · [AI workflow](docs/ai-workflow.md) · [Device checklist](docs/device-checklist.md)
+
 <picture>
 <source media="(max-width: 600px)" srcset="docs/media/offline-sync.gif">
 <img src="docs/media/offline-sync-wide.gif" width="880" alt="Three boxes are added while the server cannot be reached, and each one shows Saved, Pending. After Sync now, two boxes are received and one is rejected, because it was already received in another delivery.">
