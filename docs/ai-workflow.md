@@ -19,6 +19,20 @@ questions and approves the direction. This page describes the process and links 
    the first phase so the owner could look at the result. The owner then asked it to continue to the end without
    stopping, with the same reviews. This replaced the rule in the spec. Only the owner makes the repository public.
 
+## Tools and skills
+
+The owner set up this workflow in Claude Code before the project: one command that runs the steps, and agents for the
+spec, the code and the reviews. A general agent did the design. Most agents load a skill, a file of instructions for one kind of work.
+
+| Step | Agent | Skill or format | What it adds |
+|---|---|---|---|
+| Spec | Spec writer | The three files of [Spec Kit](https://github.com/github/spec-kit): spec, plan, tasks | No code before the owner approves what will be built |
+| Build | Implementer | [ponytail](https://github.com/DietrichGebert/ponytail) | The smallest change that solves the whole task |
+| Code review | Reviewer, never the author | ponytail-review | Looks for errors, security problems, missing tests and code that nobody needs |
+| Design and UI review | Designer and UI reviewer | [impeccable](https://github.com/pbakaus/impeccable) | Layout, states, wording and accessibility of the screens |
+
+The skills are the work of their authors, not part of this repository. Spec Kit gave the format; its command line tool was not used.
+
 ## Evidence
 
 A row without a link is not added.
